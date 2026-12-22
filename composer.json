@@ -1,0 +1,58 @@
+{
+    "name": "werft/studio",
+    "description": "Werft Studio",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3",
+        "werft/graph-laravel": "^0.1",
+        "laravel/framework": "^13.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.24",
+        "phpstan/phpstan": "^2.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Werft\\Studio\\": "app/"
+        }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../graph-php",
+            "options": {
+                "versions": {
+                    "werft/graph-php": "0.1.0"
+                },
+                "symlink": true,
+                "reference": "config"
+            }
+        },
+        {
+            "type": "path",
+            "url": "../graph-laravel",
+            "options": {
+                "versions": {
+                    "werft/graph-laravel": "0.1.0"
+                },
+                "symlink": true,
+                "reference": "config"
+            }
+        }
+    ],
+    "scripts": {
+        "check": [
+            "@composer validate --strict",
+            "pint --test",
+            "phpstan analyse --no-progress"
+        ],
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
