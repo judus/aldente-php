@@ -16,6 +16,7 @@ use Werft\Graph\Nodes\OutputText;
 use Werft\Graph\Nodes\PreviewText;
 use Werft\Laravel\Exceptions\RunCancelled;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
+use Werft\Laravel\Results\ResultWriter;
 
 /** A fresh PHP process owns one invocation and all live values, including during inspection. */
 final class Worker
@@ -51,7 +52,7 @@ final class Worker
                 throw new StudioConfigurationException('Missing run snapshot');
             }
             $job = json_decode($run->snapshot, false, 64, JSON_THROW_ON_ERROR);
-            if (! $job instanceof stdClass || ! isset($job->document) || ! ($job->inputs ?? null) instanceof stdClass) {
+            if (! $job instanceof stdClass || ! ($job->document ?? null) instanceof stdClass || ! ($job->inputs ?? null) instanceof stdClass) {
                 throw new StudioConfigurationException('Corrupt run snapshot');
             }
             $user = Auth::user();
@@ -63,6 +64,11 @@ final class Worker
             if ((! is_string($actor) && ! is_int($actor)) || ! hash_equals($run->owner, hash('sha256', $user::class."\0".$run->actor)) || (string) $actor !== $run->actor) {
                 throw new StudioConfigurationException('The run owner is unavailable');
             }
+            $document = clone $job->document;
+            if (get_object_vars($job->inputs) !== []) {
+                $document->runInputs = $job->inputs;
+            }
+            app()->instance(ResultWriter::class, new ResultWriter($run, json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)));
             $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame));
             $this->finish($id, Run::finish('completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $this->done]);
         } catch (RunCancelled $error) {
@@ -72,6 +78,8 @@ final class Worker
         } catch (Throwable $error) {
             $this->finish($id, Run::finish('failed', 'Execution failed. Check the worker log.'));
             report($error);
+        } finally {
+            app()->forgetInstance(ResultWriter::class);
         }
     }
 

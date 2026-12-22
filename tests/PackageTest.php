@@ -3,6 +3,7 @@
 declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -226,6 +227,66 @@ final class PackageTest extends TestCase
         self::assertSame([], $run->detail(false)['outputs']);
         self::assertNull($run->snapshot);
         self::assertNull($run->inspection);
+    }
+
+    public function test_save_templates_overwrite_isolated_paths_and_recovery_tracks_the_exact_run(): void
+    {
+        $this->asUser(1);
+        $this->travelTo(new Carbon('2026-12-22 14:05:06'));
+        $disk = Storage::fake('local');
+        config(['werft.nodes' => [Graph\Nodes\Text::class, SaveText::class]]);
+        $doc = $this->graph('text_v1');
+        $doc['root']['nodes'][0]['values'] = new stdClass;
+        $doc['root']['nodes'][] = ['id' => 'b', 'type' => 'save_text_v1', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) ['filename' => 'myfolder/mytext-<DD-MM-YYYY>.txt', 'workflow' => 'sidecar']];
+        $doc['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'result'], 'to' => ['node' => 'b', 'port' => 'text']];
+        $doc['interface'] = ['inputs' => [], 'parameters' => [['id' => 'message', 'target' => ['node' => 'a', 'port' => 'text']]], 'outputs' => [['id' => 'saved', 'target' => ['node' => 'b', 'port' => 'path']]]];
+        $base = '/internal/flows';
+        $job = ['workflow' => (string) Str::uuid(), 'name' => 'Note', 'inputs' => ['message' => 'Grüezi']];
+        $this->postJson("$base/results/check", ['document' => $doc, 'inputs' => new stdClass])->assertJsonPath('0.exists', false)->assertJsonPath('0.name', 'myfolder/mytext-22-12-2026.txt');
+        $id = $this->postJson("$base/runs", $job + ['document' => $doc])->assertStatus(202)->json('id');
+        if (! is_string($id)) {
+            self::fail('Missing run');
+        }
+        Artisan::call('werft:work', ['--once' => true]);
+        $first = $this->getJson("$base/runs/$id")->assertJsonPath('status', 'completed')->assertJsonPath('files.0.workflow', 'Note')->assertJsonPath('files.0.sidecar', true);
+        $path = $first->json('outputs.0.value');
+        $key = $first->json('files.0.id');
+        if (! is_string($path) || ! is_string($key)) {
+            self::fail('Missing file');
+        }
+        self::assertStringEndsWith('myfolder/mytext-22-12-2026.txt', $path);
+        self::assertSame('Grüezi', $disk->get($path));
+        $sidecar = dirname($path).'/mytext-22-12-2026.workflow.json';
+        $json = $disk->get($sidecar);
+        if (! is_string($json)) {
+            self::fail('Missing workflow');
+        }
+        self::assertJsonStringEqualsJsonString(json_encode($doc + ['runInputs' => $job['inputs']], JSON_THROW_ON_ERROR), $json);
+        $this->get("$base/results/$key/file")->assertDownload('mytext-22-12-2026.txt');
+        $this->get("$base/results/$key/workflow")->assertDownload('mytext-22-12-2026.workflow.json');
+        $this->asUser(2);
+        $this->getJson("$base/results")->assertJsonCount(0, 'items');
+        $this->get("$base/results/$key/file")->assertNotFound();
+        $this->get("$base/results/$key/workflow")->assertNotFound();
+        $this->asUser(1);
+        $this->postJson("$base/results/check", ['document' => $doc, 'inputs' => new stdClass])->assertJsonPath('0.exists', true);
+        $job['inputs'] = ['message' => 'New'];
+        $doc['root']['nodes'][1]['values'] = (object) ['filename' => 'myfolder/mytext-22-12-2026.txt'];
+        $this->postJson("$base/runs", $job + ['document' => $doc])->assertStatus(202);
+        Artisan::call('werft:work', ['--once' => true]);
+        self::assertSame('New', $disk->get($path));
+        self::assertSame([$path], $disk->allFiles('werft/results'));
+        $this->getJson("$base/runs/$id")->assertJsonCount(0, 'files');
+        $this->get("$base/results/$key/file")->assertNotFound();
+        DB::table('werft_runs')->delete();
+        $this->getJson("$base/results")->assertJsonCount(1, 'items')->assertJsonPath('items.0.bytes', 3);
+        $disk->delete($path);
+        $this->getJson("$base/results")->assertJsonPath('items.0.bytes', null);
+        foreach (['../bad.txt', '/bad.txt', 'a/../b', 'bad\\test', '<BAD>.txt', 'x.workflow.json', ''] as $invalid) {
+            $doc['root']['nodes'][1]['values'] = (object) ['filename' => $invalid];
+            $this->postJson("$base/runs", $job + ['document' => $doc])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('werft_runs', 0);
     }
 
     public function test_workspace_is_private_atomic_and_conflict_checked(): void

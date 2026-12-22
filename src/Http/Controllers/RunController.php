@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Laravel\Execution\Run;
 use Werft\Laravel\Execution\RunQueue;
+use Werft\Laravel\Results\StoredResult;
 
 final class RunController
 {
@@ -90,7 +91,16 @@ final class RunController
 
     public function show(Request $request, string $uuid): JsonResponse
     {
-        return response()->json($this->find($request, $uuid)->detail(! $request->attributes->has('werft.scope')));
+        $run = $this->find($request, $uuid);
+        $debug = ! $request->attributes->has('werft.scope');
+        $files = [];
+        if ($debug) {
+            foreach (StoredResult::query()->where('owner', $run->owner)->where('run', $uuid)->get() as $file) {
+                $files[] = $file->describe();
+            }
+        }
+
+        return response()->json($run->detail($debug) + ['files' => $files]);
     }
 
     /** Stream status changes only. Reconnect after 15 seconds or a pause. */

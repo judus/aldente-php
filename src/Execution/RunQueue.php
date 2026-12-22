@@ -9,6 +9,8 @@ use Illuminate\Support\Str;
 use stdClass;
 use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Laravel\Nodes\SaveFile;
+use Werft\Laravel\Results\ResultPath;
 
 final readonly class RunQueue
 {
@@ -37,7 +39,16 @@ final readonly class RunQueue
                 throw new InvalidGraph('Remote inputs must be scalar values');
             }
         }
-        $plan->bind($values);
+        $bound = $plan->bind($values);
+        foreach ($plan->steps as $id => $step) {
+            if (is_subclass_of($step->operation->class, SaveFile::class)) {
+                $pattern = $bound[$id]['filename'];
+                if (! is_string($pattern)) {
+                    throw new InvalidGraph('Expected a filename');
+                }
+                ResultPath::render($pattern, now(), (string) Str::uuid());
+            }
+        }
         $points = get_object_vars($breakpoints);
         foreach ($points as $node => $phase) {
             if (! is_string($phase)) {

@@ -8,11 +8,11 @@ Run `composer bundle` in the sibling standalone project to build both packages. 
 
 ```sh
 composer config repositories.werft artifact /absolute/path/to/standalone/dist
-composer require werft/graph-laravel:^0.7
+composer require werft/graph-laravel:^0.8
 php artisan werft:install
 ```
 
-Composer's artifact repository needs ext-zip. For production deployment make the same artifacts available to Composer, run the normal migration step and rebuild application caches. The installer publishes config/werft.php without overwriting local changes and migrates only the Werft table. Composer discovery registers the service provider automatically.
+Composer's artifact repository needs ext-zip. For production deployment make the same artifacts available to Composer, run the normal migration step and rebuild application caches. The installer publishes config/werft.php without overwriting local changes and migrates only the Werft tables. Composer discovery registers the service provider automatically.
 
 Open /werft after signing in. Configure a nonempty route prefix, middleware and allowed node classes in config/werft.php. Default access covers **all authenticated users**. Add your host authorization middleware to restrict use. Every registered node can be executed with user-controlled inputs. Only register trusted operations and enforce domain authorization inside each service. Workspace ownership is scoped to the authenticated model class and identifier. Use globally unique identities for a shared database.
 
@@ -69,7 +69,18 @@ Each worker processes one run at a time, including while paused. Start additiona
 
 The worker retains native PHP objects in memory. Restarting the process loses suspended state. The supervisor marks overdue runs failed. The defaults are 900 seconds per pause, 3600 seconds per process including pauses and 24 hours of terminal run history. Configure `pause_seconds`, `run_seconds` and `retention_hours` under `werft`. Inspection data clears on resume and snapshots clear on termination. The database stores snapshots, inspections and explicit results encrypted with the application key.
 
-`Preview text` displays a private inline value. `Output text` publishes text in the run results. Both pass the original text on. `Save text` writes a private UUID-named file under `werft/results/` on the local disk and returns its path. Saved files have a separate lifecycle from the queue.
+`Preview text` displays a private inline value. `Output text` publishes text in the run results. Both pass the original text on.
+
+## Saved files and workflow recovery
+
+Run `php artisan migrate` to create the results index. On hosts with published configuration, register the desired save nodes in `werft.nodes`. **Save Text** accepts a string. **Save PNG** accepts a native `GdImage` and requires PHP GD in both the web and worker processes. Each returns the path relative to Laravel's private local disk. Workers and the web app must share that disk, with file locking, hard links and atomic rename available.
+
+Save nodes write when reached, including on intermediate branches. Files remain available after cancellation, downstream failure or history expiry. Open **Saved files** for the signed-in owner's library or download from the node or run details. Workflow keys grant no access to the library.
+
+- Choose a relative filename including its extension, for example `myfolder/mytext-<DD-MM-YYYY>.txt`. The base is `werft/results/{owner}/`. Use `YYYY`, `MM`, `DD`, `HH`, `mm`, `ss` inside angle brackets for the worker's current application time, or `<UUID>` for a fresh identifier per save.
+- Identical paths overwrite. No suffix or extension is added. The footer and Queue options check the current target before execution. This is advisory. A queued run can cross midnight or another writer can finish first. Only the latest write retains a download link.
+- **Workflow** defaults to **Off**. **JSON sidecar** writes `report.workflow.json` alongside `report.txt`. The suffix is reserved. Give files with sidecars distinct stems. Turning recovery off removes the previous sidecar on replacement. **Embed in PNG** writes a PNG tEXt chunk with keyword `werft.workflow`.
+- Recovery includes the queued document and supplied run inputs in plain text. These can contain sensitive information. Keep recovery off for files you share. Use **Open workflow** or import the JSON or original PNG to create a draft. Input overrides appear in Queue options for this session. Compatible node implementations must still be installed.
 
 ## Remote API
 

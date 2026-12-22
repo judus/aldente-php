@@ -3,6 +3,7 @@
 declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
+use Werft\Laravel\Http\Controllers\ResultController;
 use Werft\Laravel\Http\Controllers\RunController;
 use Werft\Laravel\Http\Controllers\SourceController;
 use Werft\Laravel\Http\Controllers\StudioController;
@@ -29,6 +30,9 @@ Route::prefix($prefix)->name('werft.')->group(function () use ($middleware) {
         Route::get('catalog', [StudioController::class, 'catalog'])->name('catalog');
         Route::get('workspace', [WorkspaceController::class, 'show'])->name('workspace');
         Route::put('workspace', [WorkspaceController::class, 'save'])->name('save');
+        Route::post('results/check', [ResultController::class, 'check']);
+        Route::get('results', [ResultController::class, 'index']);
+        Route::get('results/{uuid}/{kind}', [ResultController::class, 'download'])->whereUuid('uuid')->whereIn('kind', ['file', 'workflow']);
         Route::post('runs', [RunController::class, 'submit']);
         Route::get('runs', [RunController::class, 'index']);
         Route::get('runs/{uuid}', [RunController::class, 'show'])->whereUuid('uuid');
