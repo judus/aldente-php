@@ -54,7 +54,20 @@ final readonly class NodeSource
 
     public function operation(): Operation
     {
-        $parser = (new ParserFactory)->createForHostVersion();
+        $class = $this->declaration();
+        $node = $this->metadata($class);
+        $operation = $this->signature($class, $node);
+        if (! mb_check_encoding($operation->spec(), 'UTF-8')) {
+            throw new LogicException('Node metadata and defaults must be valid UTF-8.');
+        }
+
+        return $operation;
+    }
+
+    private function declaration(): Stmt\Class_
+    {
+        static $parser;
+        $parser ??= (new ParserFactory)->createForHostVersion();
         $stmts = (new NodeTraverser(new NameResolver))->traverse($parser->parse($this->source) ?? []);
         $strict = $stmts[0] ?? null;
         $ns = $stmts[1] ?? null;
@@ -71,7 +84,25 @@ final readonly class NodeSource
             }
             $class = $stmt;
         }
-        if (! $class || count($class->attrGroups) !== 1 || count($class->attrGroups[0]->attrs) !== 1) {
+        if (! $class) {
+            throw new LogicException('Missing node class '.$this->name);
+        }
+        foreach ($class->stmts as $member) {
+            if (! $member instanceof Stmt\ClassMethod && ! $member instanceof Stmt\Nop) {
+                throw new LogicException('Use methods and promoted constructor dependencies only.');
+            }
+        }
+        $constructor = $class->getMethod('__construct');
+        if ($constructor && ! $constructor->isPublic()) {
+            throw new LogicException('The node constructor must be public.');
+        }
+
+        return $class;
+    }
+
+    private function metadata(Stmt\Class_ $class): Node
+    {
+        if (count($class->attrGroups) !== 1 || count($class->attrGroups[0]->attrs) !== 1) {
             throw new LogicException('Declare one #[Node] attribute.');
         }
         $attr = $class->attrGroups[0]->attrs[0];
@@ -85,11 +116,12 @@ final readonly class NodeSource
             }
             $args[] = $arg->value->value;
         }
-        foreach ($class->stmts as $member) {
-            if (! $member instanceof Stmt\ClassMethod && ! $member instanceof Stmt\Nop) {
-                throw new LogicException('Use methods and promoted constructor dependencies only.');
-            }
-        }
+
+        return new Node(...$args);
+    }
+
+    private function signature(Stmt\Class_ $class, Node $node): Operation
+    {
         $method = $class->getMethod('__invoke');
         if (! $method || ! $method->isPublic() || $method->isStatic() || ! $method->returnType instanceof Ast\Identifier) {
             throw new LogicException('Define a public, typed __invoke method.');
@@ -107,7 +139,7 @@ final readonly class NodeSource
             $params[$param->var->name] = ['type' => $param->type->name, 'optional' => $optional, 'default' => $param->default ? $this->literal($param->default) : null];
         }
 
-        return Operation::signature('Werft\\Nodes\\'.$this->name, new Node(...$args), $params, $method->returnType->name);
+        return Operation::signature('Werft\\Nodes\\'.$this->name, $node, $params, $method->returnType->name);
     }
 
     private function literal(Ast\Expr $expr): string|bool|int

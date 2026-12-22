@@ -8,7 +8,7 @@ Run `composer bundle` in the sibling standalone project to build both packages. 
 
 ```sh
 composer config repositories.werft artifact /absolute/path/to/standalone/dist
-composer require werft/graph-laravel:^0.1
+composer require werft/graph-laravel:^0.2
 php artisan werft:install
 ```
 
@@ -34,3 +34,13 @@ A private workspace stores current saved documents, recoverable drafts, open tab
 ## Development
 
 Keep the graph-php checkout alongside this package. Run `composer install` and `composer check`. The browser build is provided by `npm --prefix ../demo run build:laravel` for local path installations. Run the full workspace checks from standalone.
+
+## Source editing in Studio
+
+Embedded applications have the code editor disabled by default. To opt in, configure `werft.source_directory` as a dedicated, absolute directory outside public/ and define the Laravel gate `werft.editSource` for trusted developers. The web process needs read and write access there and a PHP CLI executable for linting. The directory is the source of truth for Studio nodes. Register regular application nodes separately in `werft.nodes`. A configured directory also supports read-only deployments by omitting the gate and deploying reviewed files.
+
+Treat edit access as permission to deploy PHP code on the server. Node execution is **not sandboxed**. Keep the editor on trusted development systems. Catalog and run access remain governed by the application's Werft routes. Source changes take effect for all users of this host. Use a fresh request lifecycle for editing and execution, such as PHP-FPM or Artisan serve. Restart long-running PHP workers when deploying changed classes.
+
+The editor manages one UTF-8 file per final class in the Werft\Nodes namespace. Keep strict types, the Node attribute with positional string literals, a typed public __invoke and literal defaults. Other methods and promoted constructor dependencies are allowed. A node file can contain up to 64 KiB. Save checks syntax and signatures. The next run loads the actual file. Keep existing IDs and sockets, and retain the types of existing controls. Create another node under a new ID for a breaking interface.
+
+GET /sources/{ClassName} returns the source and its revision. PUT accepts source and revision (null to create). Only the editor gate permits these operations. Conflicts return 409, syntax and signature errors return 422. Source files are project-wide. Commit them to your project's version control separately from workflows.

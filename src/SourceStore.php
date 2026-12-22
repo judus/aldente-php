@@ -84,6 +84,9 @@ final class SourceStore
 
     public function read(string $name): NodeSource
     {
+        if (! $this->directory || ! is_dir($this->directory)) {
+            abort(404);
+        }
         $path = $this->path($name);
         abort_unless(is_file($path), 404);
 
@@ -106,6 +109,9 @@ final class SourceStore
         try {
             clearstatcache();
             $previous = is_file($path) ? $this->read($file->name) : null;
+            if ($previous && $revision === null) {
+                abort(409, 'A node with this class name already exists. Choose another name.');
+            }
             abort_if($previous?->revision() !== $revision, 409, 'The file changed on disk. Reload it before saving.');
             if ($previous) {
                 $this->compatible($previous->operation(), $candidate);
