@@ -17,7 +17,7 @@ Setup installs locked dependencies, builds the browser package and initializes t
 
 ## Use Studio
 
-Open the node library or press Ctrl / Cmd K. Add Text and release its output cable on empty space to find compatible nodes. Run displays the terminal results. The inspector edits fields. Workflows, drafts and composition versions belong to the signed-in account. The browser poster demo remains independent.
+Open the node library or press Ctrl / Cmd K. Add Text and release its output cable on empty space to find compatible nodes. Connect Output text or expose an output in Workflow interface to publish results. Click Queue to run a snapshot. The inspector edits fields. Workflows, drafts and composition versions belong to the signed-in account. The browser poster demo remains independent.
 
 Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-node MyOperation` to extend the registry in this host. See the package README for the authoring contract. Register classes in config/werft.php, rebuild any configuration cache and reload Studio.
 
@@ -36,3 +36,9 @@ The Controls starter shows a connectable text field, a reusable group with a dro
 Files are stored under `standalone/nodes/`. Set WERFT_NODE_DIRECTORY to an absolute private directory to change it. A saved node is available across this installation. Source changes are independent of workflow undo and affect every run using that type ID. The editor checks for external changes before saving. Reload Studio to pick up changes made in an IDE.
 
 Only trusted code belongs here. Nodes execute with the application's permissions. First-owner source editing is enabled on the loopback PHP development server only. Do not expose that server through a reverse proxy.
+
+## Queue and remote callers
+
+Start `php artisan werft:work` in a second terminal. Start more workers to let other runs advance while one is paused. The Queue arrow opens input overrides, copy count, priority and breakpoint options. Use the node pause icon to inspect the result after execution, or right-click for a stop before execution. Run queue lists live jobs and history across workflows.
+
+The first owner can issue and revoke a bearer key under Workflow interface for each saved workflow. Expose controls, open sockets and outputs there, then save. For example, a public input named `message` is sent as `{"inputs":{"message":"Hello"}}` to the copied endpoint. See graph-laravel/README.md for routes, retention and worker settings.
