@@ -319,6 +319,21 @@ final class PackageTest extends TestCase
         $this->getJson("$url/$id")->assertJsonPath('status', 'completed_with_errors')->assertJsonPath('done', 2)->assertJsonPath('trace.a', 'routed')->assertDontSee('private');
         $run = Run::query()->where('uuid', $id)->firstOrFail();
         self::assertEquals(new stdClass, $run->detail(false)['trace']);
+
+        $data = $this->space();
+        $workflow = $data['active'];
+        $doc['interface'] = ['inputs' => [], 'parameters' => [['id' => 'message', 'target' => ['node' => 'a', 'port' => 'message']]], 'outputs' => [['id' => 'kind', 'target' => ['node' => 'b', 'port' => 'exception']]]];
+        $data['files'][0]['saved'] = $doc;
+        $base = '/internal/flows';
+        $this->putJson("$base/workspace", $data)->assertOk();
+        Gate::define('werft.issueKey', fn () => true);
+        $token = $this->postJson("$base/workflows/$workflow/key")->assertCreated()->json('token');
+        self::assertIsString($token);
+        $headers = ['Authorization' => 'Bearer '.$token];
+        $remote = $this->postJson("$base/api/workflows/$workflow/runs", ['inputs' => ['message' => 'remote-secret']], $headers)->assertStatus(202)->json('id');
+        self::assertIsString($remote);
+        Artisan::call('werft:work', ['--once' => true]);
+        $this->getJson("$base/api/runs/$remote", $headers)->assertOk()->assertJsonPath('status', 'completed_with_errors')->assertJsonPath('outputs.0.value', RuntimeException::class)->assertJsonMissingPath('trace.a')->assertDontSee('remote-secret');
     }
 
     public function test_workspace_is_private_atomic_and_conflict_checked(): void

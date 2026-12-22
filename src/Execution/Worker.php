@@ -124,7 +124,7 @@ final class Worker
         };
         if ($frame->error) {
             $this->recovered = true;
-            $this->trace[$frame->id] = $frame->step->routesError ? 'routed' : 'unhandled';
+            $this->trace[$frame->id] = $frame->unhandled() ? 'unhandled' : 'routed';
         } elseif ($frame->skipped) {
             $this->trace[$frame->id] = 'skipped';
         }
@@ -144,7 +144,7 @@ final class Worker
             if (! in_array($run->status, ['running', 'pausing'], true)) {
                 throw new RunCancelled('Run stopped');
             }
-            $onException = $frame->error !== null && ($run->exceptions === 'all' || ($run->exceptions === 'unhandled' && ! $frame->step->routesError));
+            $onException = $frame->error !== null && (($run->exceptions === 'all' && ! $frame->unconsumed) || ($run->exceptions === 'unhandled' && $frame->unhandled()));
             $stop = ! $frame->skipped && ($onException || $run->status === 'pausing' || ($this->step && $phase !== 'before') || $this->matches($run, $frame->id, $phase));
             $changes = ['node' => $frame->id, 'phase' => $phase, 'done' => $this->done];
             if ($frame->skipped || $frame->error) {

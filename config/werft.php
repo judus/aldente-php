@@ -2,14 +2,21 @@
 
 declare(strict_types=1);
 use Werft\Graph\Nodes\ChangeCase;
+use Werft\Graph\Nodes\Coalesce;
+use Werft\Graph\Nodes\Collect;
+use Werft\Graph\Nodes\Compare;
 use Werft\Graph\Nodes\ErrorDetails;
 use Werft\Graph\Nodes\FailWorkflow;
+use Werft\Graph\Nodes\IfElse;
 use Werft\Graph\Nodes\Join;
 use Werft\Graph\Nodes\Length;
+use Werft\Graph\Nodes\Merge;
 use Werft\Graph\Nodes\OutputText;
 use Werft\Graph\Nodes\PreviewText;
 use Werft\Graph\Nodes\RaiseError;
+use Werft\Graph\Nodes\SwitchCase;
 use Werft\Graph\Nodes\Text;
+use Werft\Graph\Nodes\ValueMap;
 use Werft\Laravel\Nodes\LogError;
 use Werft\Laravel\Nodes\SavePng;
 use Werft\Laravel\Nodes\SaveText;
@@ -23,5 +30,25 @@ return [
     'middleware' => ['auth'],
     // Set a private directory and define werft.editSource only for trusted developers.
     'source_directory' => null,
-    'nodes' => [Text::class, Join::class, ChangeCase::class, Length::class, PreviewText::class, OutputText::class, SaveText::class, ErrorDetails::class, RaiseError::class, FailWorkflow::class, LogError::class, ...(extension_loaded('gd') ? [SavePng::class] : [])],
+    'nodes' => [
+        Text::class,
+        Join::class,
+        ChangeCase::class,
+        Length::class,
+        PreviewText::class,
+        OutputText::class,
+        SaveText::class,
+        ErrorDetails::class,
+        RaiseError::class,
+        FailWorkflow::class,
+        LogError::class,
+        IfElse::class,
+        Compare::class,
+        Merge::class,
+        Coalesce::class,
+        Collect::class,
+        SwitchCase::class,
+        ValueMap::class,
+        ...(extension_loaded('gd') ? [SavePng::class] : []),
+    ],
 ];
