@@ -10,7 +10,7 @@ use Werft\Graph\ExecutionContextInterface;
 final readonly class ExecutionContext implements ExecutionContextInterface
 {
     /**
-     * @param  array<string,mixed>  $values  Resolved, validated values for this invocation.
+     * @param  array<string,string|int|float|bool|object>  $values  Resolved, validated values for this invocation.
      * @param  list<string>  $connected
      */
     public function __construct(
@@ -26,42 +26,42 @@ final readonly class ExecutionContext implements ExecutionContextInterface
 
     public function isConnected(string $name): bool
     {
-        $this->value($name);
+        $this->get($name);
 
         return in_array($name, $this->connected, true);
     }
 
     public function getString(string $name): string
     {
-        $value = $this->value($name);
+        $value = $this->get($name);
 
         return is_string($value) ? $value : throw $this->wrongType($name, 'string', $value);
     }
 
     public function getInt(string $name): int
     {
-        $value = $this->value($name);
+        $value = $this->get($name);
 
         return is_int($value) ? $value : throw $this->wrongType($name, 'int', $value);
     }
 
     public function getFloat(string $name): float
     {
-        $value = $this->value($name);
+        $value = $this->get($name);
 
         return is_float($value) ? $value : throw $this->wrongType($name, 'float', $value);
     }
 
     public function getBool(string $name): bool
     {
-        $value = $this->value($name);
+        $value = $this->get($name);
 
         return is_bool($value) ? $value : throw $this->wrongType($name, 'bool', $value);
     }
 
     public function getObject(string $name, string $type): object
     {
-        $value = $this->value($name);
+        $value = $this->get($name);
         if (! $value instanceof $type) {
             throw $this->wrongType($name, $type, $value);
         }
@@ -74,7 +74,12 @@ final readonly class ExecutionContext implements ExecutionContextInterface
         return new InvalidContextAccess($this->id, $name, "Expected $type, got ".get_debug_type($value));
     }
 
-    private function value(string $name): mixed
+    public function values(): array
+    {
+        return $this->values;
+    }
+
+    public function get(string $name): string|int|float|bool|object
     {
         return $this->values[$name] ?? throw new InvalidContextAccess($this->id, $name, 'Unknown field');
     }

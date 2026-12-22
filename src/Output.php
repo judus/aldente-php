@@ -8,7 +8,7 @@ use Closure;
 use Werft\Graph\Exceptions\InvalidNodeOutput;
 use Werft\Graph\Validation\Signal;
 
-final readonly class Output extends Port
+readonly class Output extends Port
 {
     public function __construct(string $name, string $type, ?string $label = null, private ?Closure $preview = null)
     {

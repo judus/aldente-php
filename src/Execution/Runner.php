@@ -7,9 +7,11 @@ namespace Werft\Graph\Execution;
 use Closure;
 use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Compilation\Plan;
+use Werft\Graph\ConditionalOutput;
 use Werft\Graph\Exceptions\InvalidNodeOutput;
 use Werft\Graph\Exceptions\InvalidRegistration;
 use Werft\Graph\Exceptions\OutputLimitExceeded;
+use Werft\Graph\InputPolicy;
 use Werft\Graph\NodeInterface;
 use Werft\Graph\Validation\Signal;
 
@@ -34,6 +36,9 @@ final readonly class Runner
         }
         $results = [];
         foreach ($plan->outputs as $name => $slot) {
+            if (! isset($cache[$slot->id][$slot->key])) {
+                continue;
+            }
             $port = $plan->steps[$slot->id]->operation->schema->outputs[$slot->key];
             $value = $port->present($cache[$slot->id][$slot->key], $slot->id);
             if (is_string($value) && $value !== $cache[$slot->id][$slot->key] && ($remaining -= strlen($value)) < 0) {
@@ -56,7 +61,29 @@ final readonly class Runner
         $step = $plan->steps[$id];
         $schema = $step->operation->schema;
         $values = $bound[$id];
-        foreach ($step->sources as $key => $source) {
+        // In dependency order every source has finished. An omitted key is
+        // inactive, even when the connected control has a default.
+        $active = [];
+        foreach ($schema->inputs as $key => $_) {
+            $source = $step->sources[$key] ?? null;
+            if (! $source || isset($cache[$source->id][$source->key])) {
+                $active[] = $key;
+            } else {
+                unset($values[$key]);
+            }
+        }
+        if ($schema->inputPolicy === InputPolicy::Any ? ! $active : count($active) !== count($schema->inputs)) {
+            if ($observe) {
+                $observe(new Frame($id, $step, [], [], skipped: true));
+            }
+
+            return [];
+        }
+        foreach ($active as $key) {
+            $source = $step->sources[$key] ?? null;
+            if (! $source) {
+                continue;
+            }
             $value = $cache[$source->id][$source->key];
             $values[$key] = isset($schema->controls[$key]) ? $schema->controls[$key]->read($value, $id) : $value;
         }
@@ -72,7 +99,16 @@ final readonly class Runner
         foreach (array_diff_key($outputs, $schema->outputs) as $name => $_) {
             throw new InvalidNodeOutput($id, $name, 'Undeclared output');
         }
+        $groups = [];
         foreach ($schema->outputs as $key => $port) {
+            if ($port instanceof ConditionalOutput) {
+                if ($port->group !== null) {
+                    $groups[$port->group] = ($groups[$port->group] ?? 0) + (int) array_key_exists($key, $outputs);
+                }
+                if (! array_key_exists($key, $outputs)) {
+                    continue;
+                }
+            }
             if (! Signal::accepts($port->type, $outputs[$key] ?? null)) {
                 throw new InvalidNodeOutput($id, $key, "Expected $port->type");
             }
@@ -82,6 +118,11 @@ final readonly class Runner
             }
         }
 
+        foreach ($groups as $group => $count) {
+            if ($count !== 1) {
+                throw new InvalidNodeOutput($id, $group, 'Expected exactly one active output');
+            }
+        }
         if ($observe) {
             $observe(new Frame($id, $step, $values, $outputs));
         }

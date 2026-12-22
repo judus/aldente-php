@@ -24,6 +24,7 @@ final readonly class NodeSchema
         public array $controls,
         public array $outputs,
         private array $layout,
+        public InputPolicy $inputPolicy,
     ) {}
 
     /**
@@ -39,6 +40,7 @@ final readonly class NodeSchema
         array $controls = [],
         array $outputs = [],
         int $version = 1,
+        InputPolicy $inputPolicy = InputPolicy::All,
     ): self {
         $name ??= ucwords(str_replace('_', ' ', $id));
         if (! preg_match('/^[a-z][a-z0-9_]{0,55}$/D', $id) || $version < 1 || $version > 999999 || trim($name) === '' || trim($category) === '') {
@@ -73,7 +75,7 @@ final readonly class NodeSchema
             $out[$output->name] = $output;
         }
 
-        $schema = new self($id.'_v'.$version, $name, $category, $in, $fields, $out, $controls);
+        $schema = new self($id.'_v'.$version, $name, $category, $in, $fields, $out, $controls, $inputPolicy);
         try {
             json_encode($schema->spec(), JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {

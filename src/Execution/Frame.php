@@ -13,7 +13,7 @@ final readonly class Frame
      * @param  array<string,string|int|float|bool|object>  $inputs
      * @param  array<string,string|int|float|bool|object>|null  $outputs
      */
-    public function __construct(public string $id, public Step $step, public array $inputs, public ?array $outputs = null) {}
+    public function __construct(public string $id, public Step $step, public array $inputs, public ?array $outputs = null, public bool $skipped = false) {}
 
     /** @return array<string,array<string,scalar>> */
     public function inspect(): array

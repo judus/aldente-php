@@ -10,6 +10,11 @@ interface ExecutionContextInterface
 
     public function isConnected(string $name): bool;
 
+    public function get(string $name): string|int|float|bool|object;
+
+    /** @return array<string,string|int|float|bool|object> */
+    public function values(): array;
+
     public function getString(string $name): string;
 
     public function getInt(string $name): int;
