@@ -14,7 +14,7 @@ use Werft\Laravel\Exceptions\WorkspaceStorageException;
 /**
  * @phpstan-import-type Definition from Compiler
  *
- * @phpstan-type StoredFile object{id:string,name:string,saved:?stdClass,draft:?stdClass}
+ * @phpstan-type StoredFile object{id:string,name:string,saved:?stdClass,draft:?stdClass,modified:int,favorite:bool}&stdClass
  * @phpstan-type Release object{entry:string,category:string,description:string,bundle:stdClass}
  * @phpstan-type Workspace object{active:string,open:list<string>,files:list<StoredFile>,releases:list<Release>}&stdClass
  */

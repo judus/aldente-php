@@ -26,6 +26,8 @@ return [
     'run_seconds' => 3600,
     'retention_hours' => 24,
     'prefix' => 'werft',
+    // Supply an authenticated, stateless middleware stack to opt into MCP.
+    'mcp_middleware' => [],
     // The web session and an authenticated principal are always required.
     'middleware' => ['auth'],
     // Set a private directory and define werft.editSource only for trusted developers.

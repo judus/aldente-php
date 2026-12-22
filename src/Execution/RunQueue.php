@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
 use Werft\Graph\Compilation\Compiler;
+use Werft\Graph\Compilation\Plan;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Laravel\Nodes\SaveFile;
 use Werft\Laravel\Results\ResultPath;
@@ -24,15 +25,8 @@ final readonly class RunQueue
         }
     }
 
-    /** @return list<string> */
-    public function submit(string $owner, string $actor, string $workflow, string $name, mixed $document, stdClass $inputs, stdClass $breakpoints, int $copies, bool $next, ?string $scope = null, string $exceptions = 'never'): array
+    public function prepare(mixed $document, stdClass $inputs): Plan
     {
-        if (! Str::isUuid($workflow) || trim($name) === '' || mb_strlen($name) > 80 || $copies < 1 || $copies > 20) {
-            throw new InvalidGraph('Invalid workflow or copy count');
-        }
-        if (! in_array($exceptions, ['never', 'unhandled', 'all'], true)) {
-            throw new InvalidGraph('Invalid exception breakpoint');
-        }
         $plan = $this->compiler->compile($document);
         if (! $plan->steps) {
             throw new InvalidGraph('Add a node before running.');
@@ -53,6 +47,20 @@ final readonly class RunQueue
                 ResultPath::render($pattern, now(), (string) Str::uuid());
             }
         }
+
+        return $plan;
+    }
+
+    /** @return list<string> */
+    public function submit(string $owner, string $actor, string $workflow, string $name, mixed $document, stdClass $inputs, stdClass $breakpoints, int $copies, bool $next, ?string $scope = null, string $exceptions = 'never'): array
+    {
+        if (! Str::isUuid($workflow) || trim($name) === '' || mb_strlen($name) > 80 || $copies < 1 || $copies > 20) {
+            throw new InvalidGraph('Invalid workflow or copy count');
+        }
+        if (! in_array($exceptions, ['never', 'unhandled', 'all'], true)) {
+            throw new InvalidGraph('Invalid exception breakpoint');
+        }
+        $plan = $this->prepare($document, $inputs);
         $points = get_object_vars($breakpoints);
         foreach ($points as $node => $phase) {
             if (! is_string($phase)) {

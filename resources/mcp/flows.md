@@ -1,0 +1,7 @@
+# Branches and routed exceptions
+
+if_else_v1 routes value through true or false by condition. switch_v1 uses selector and routes with id, label and value, falling through to default. map_v1 translates a matching label to its row value. merge_v1 requires exactly one active input. Inactive downstream branches are skipped. Inspect describe_node for routing defaults. Wire a typed source to resolve generic ports.
+
+Set onError to true on the node instance. Wire its onError port to error_details_v1.error or a handler accepting Werft\Graph\NodeError. A handler receives the execution context, exception, message, code, exception class, node ID, type and timestamp. Ordinary outputs are inactive on routed failure. Keep exception text and inputs private.
+
+Handled failures can complete with completed_with_errors. An unhandled failure stops execution. Tool errors use the separate troubleshooting contract.

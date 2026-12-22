@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Werft\Laravel\Mcp\Operations;
+
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Werft\Graph\Catalog\Registry;
+use Werft\Laravel\Mcp\Arguments;
+use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Workspace\Identity;
+
+final class ListNodeTypes extends Operation
+{
+    protected string $name = 'list_node_types';
+
+    protected string $description = 'Search installed types by ID, title or category. Pages of 25.';
+
+    public function inputs(JsonSchema $s): array
+    {
+        return ['filter' => $s->string()->min(1), 'offset' => $s->integer()->min(0)->max(2147483647)];
+    }
+
+    public function outputs(JsonSchema $s): array
+    {
+        return ['items' => $s->array()->required(), 'total' => $s->integer()->min(0)->max(2147483647)->required()];
+    }
+
+    public function execute(Arguments $args, Identity $actor): array
+    {
+        $items = [];
+        foreach (app(Registry::class)->catalog() as $type => $spec) {
+            $row = ['type' => $type, 'title' => $spec['title'], 'category' => $spec['category']];
+            if (! is_string($spec['title']) || ! is_string($spec['category'])) {
+                throw new \LogicException;
+            }
+            if (mb_stripos($type.' '.$spec['title'].' '.$spec['category'], $args->optional('filter') ?? '') !== false) {
+                $items[] = $row;
+            }
+        }
+
+        return ['items' => array_slice($items, $args->number('offset'), 25), 'total' => count($items)];
+    }
+}

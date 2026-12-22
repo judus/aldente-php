@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
+use Laravel\Mcp\Facades\Mcp;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
 use Werft\Laravel\Http\Controllers\ResultController;
 use Werft\Laravel\Http\Controllers\RunController;
@@ -11,6 +12,7 @@ use Werft\Laravel\Http\Controllers\WorkflowController;
 use Werft\Laravel\Http\Controllers\WorkspaceController;
 use Werft\Laravel\Http\Middleware\Principal;
 use Werft\Laravel\Http\Middleware\WorkflowKey;
+use Werft\Laravel\Mcp\WerftServer;
 
 $prefix = config('werft.prefix');
 $middleware = config('werft.middleware');
@@ -49,3 +51,12 @@ Route::prefix($prefix)->name('werft.')->group(function () use ($middleware) {
         Route::post('runs/{uuid}/{action}', [RunController::class, 'command'])->whereUuid('uuid')->whereIn('action', ['cancel', 'pause', 'resume', 'step']);
     });
 });
+
+$mcp = config('werft.mcp_middleware');
+if (! is_array($mcp) || ! array_is_list($mcp) || array_filter($mcp, 'is_string') !== $mcp) {
+    throw new StudioConfigurationException('Invalid MCP middleware list.');
+}
+if ($mcp !== []) {
+    Mcp::web($prefix.'/mcp', WerftServer::class)
+        ->middleware([...$mcp, Principal::class, 'can:werft.mcp'])->name('werft.mcp');
+}

@@ -210,6 +210,9 @@ final class SourceStore
 
     public function delete(string $name, string $revision, NodeUsage $usage): void
     {
+        if (! $this->directory || ! is_dir($this->directory)) {
+            abort(404);
+        }
         $this->locked(LOCK_EX, function () use ($name, $revision, $usage): void {
             clearstatcache();
             $file = $this->read($name);

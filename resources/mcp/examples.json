@@ -1,0 +1,271 @@
+{
+  "list_node_types": {
+    "filter": "text"
+  },
+  "describe_node": {
+    "type": "text_v1"
+  },
+  "get_node_template": {
+    "name": "GreetingCard"
+  },
+  "read_node_source": {
+    "name": "GreetingCard"
+  },
+  "find_node_usages": {
+    "type": "text_v1"
+  },
+  "validate_node_source": {
+    "name": "GreetingCard",
+    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Werft\\Nodes;\n\nuse Werft\\Graph\\ExecutionContextInterface;\nuse Werft\\Graph\\NodeInterface;\nuse Werft\\Graph\\NodeSchema;\nuse Werft\\Graph\\Output;\nuse Werft\\Graph\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Hello '.$context->getString('text')];\n    }\n}\n"
+  },
+  "create_node": {
+    "name": "GreetingCard",
+    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Werft\\Nodes;\n\nuse Werft\\Graph\\ExecutionContextInterface;\nuse Werft\\Graph\\NodeInterface;\nuse Werft\\Graph\\NodeSchema;\nuse Werft\\Graph\\Output;\nuse Werft\\Graph\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Hello '.$context->getString('text')];\n    }\n}\n"
+  },
+  "update_node": {
+    "name": "GreetingCard",
+    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Werft\\Nodes;\n\nuse Werft\\Graph\\ExecutionContextInterface;\nuse Werft\\Graph\\NodeInterface;\nuse Werft\\Graph\\NodeSchema;\nuse Werft\\Graph\\Output;\nuse Werft\\Graph\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Welcome '.$context->getString('text')];\n    }\n}\n",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "delete_node": {
+    "name": "GreetingCard",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "test_node": {
+    "type": "greeting_card_v1",
+    "inputs": {
+      "text": "Werft"
+    }
+  },
+  "list_workflows": {},
+  "read_workflow": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8"
+  },
+  "validate_workflow": {
+    "document": {
+      "format": 1,
+      "root": {
+        "nodes": [
+          {
+            "id": "words",
+            "type": "text_v1",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "values": {
+              "text": "Hello Studio"
+            }
+          }
+        ],
+        "cables": []
+      },
+      "definitions": [],
+      "interface": {
+        "inputs": [],
+        "parameters": [
+          {
+            "id": "message",
+            "target": {
+              "node": "words",
+              "port": "text"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "greeting",
+            "target": {
+              "node": "words",
+              "port": "result"
+            }
+          }
+        ]
+      }
+    },
+    "inputs": {}
+  },
+  "create_workflow": {
+    "name": "Greeting",
+    "document": {
+      "format": 1,
+      "root": {
+        "nodes": [
+          {
+            "id": "words",
+            "type": "text_v1",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "values": {
+              "text": "Hello Studio"
+            }
+          }
+        ],
+        "cables": []
+      },
+      "definitions": [],
+      "interface": {
+        "inputs": [],
+        "parameters": [
+          {
+            "id": "message",
+            "target": {
+              "node": "words",
+              "port": "text"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "greeting",
+            "target": {
+              "node": "words",
+              "port": "result"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "update_workflow": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8",
+    "revision": "93d8a174-9b62-4c22-9b26-deb4a353750d",
+    "document": {
+      "format": 1,
+      "definitions": [
+        {
+          "id": "card",
+          "name": "Greeting",
+          "inputs": [],
+          "parameters": [
+            {
+              "id": "message",
+              "target": {
+                "node": "words",
+                "port": "text"
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "id": "greeting",
+              "target": {
+                "node": "words",
+                "port": "result"
+              }
+            }
+          ],
+          "graph": {
+            "nodes": [
+              {
+                "id": "words",
+                "type": "text_v1",
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "values": {
+                  "text": "Hello Studio"
+                }
+              }
+            ],
+            "cables": []
+          }
+        }
+      ],
+      "root": {
+        "nodes": [
+          {
+            "id": "card1",
+            "type": "card",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "values": {}
+          },
+          {
+            "id": "save",
+            "type": "save_text_v1",
+            "position": {
+              "x": 380,
+              "y": 0
+            },
+            "values": {
+              "filename": "<UUID>.txt",
+              "workflow": "sidecar"
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "node": "card1",
+              "port": "greeting"
+            },
+            "to": {
+              "node": "save",
+              "port": "text"
+            }
+          }
+        ]
+      },
+      "interface": {
+        "inputs": [],
+        "parameters": [
+          {
+            "id": "message",
+            "target": {
+              "node": "card1",
+              "port": "message"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "greeting",
+            "target": {
+              "node": "card1",
+              "port": "greeting"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "delete_workflow": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8",
+    "revision": "93d8a174-9b62-4c22-9b26-deb4a353750d"
+  },
+  "publish_composition": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8",
+    "revision": "93d8a174-9b62-4c22-9b26-deb4a353750d",
+    "definition": "card",
+    "category": "Examples"
+  },
+  "list_compositions": {},
+  "read_composition": {
+    "entry": "1c390484-5f81-491e-abd9-2420c811d9b8"
+  },
+  "run_workflow": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8",
+    "revision": "93d8a174-9b62-4c22-9b26-deb4a353750d",
+    "inputs": {
+      "message": "Hello from MCP"
+    }
+  },
+  "control_run": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8",
+    "action": "cancel"
+  },
+  "list_runs": {},
+  "inspect_run": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8"
+  },
+  "list_results": {},
+  "read_result": {
+    "id": "1c390484-5f81-491e-abd9-2420c811d9b8"
+  }
+}

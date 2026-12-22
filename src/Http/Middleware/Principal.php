@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Werft\Laravel\Workspace\Identity;
 
 final class Principal
 {
@@ -18,12 +19,9 @@ final class Principal
         if (! $user instanceof Authenticatable) {
             abort(401);
         }
-        $id = $user->getAuthIdentifier();
-        if (! is_string($id) && ! is_int($id)) {
-            abort(401);
-        }
-        $request->attributes->set('werft.actor', (string) $id);
-        $request->attributes->set('werft.owner', hash('sha256', $user::class."\0".$id));
+        $identity = new Identity($user);
+        $request->attributes->set('werft.actor', $identity->actor);
+        $request->attributes->set('werft.owner', $identity->owner);
         $response = $next($request);
         $response->headers->set('Cache-Control', 'private, no-store');
 

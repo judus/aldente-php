@@ -8,7 +8,7 @@ Run `composer bundle` in the sibling standalone project to build both packages. 
 
 ```sh
 composer config repositories.werft artifact /absolute/path/to/standalone/dist
-composer require werft/graph-laravel:^0.9
+composer require werft/graph-laravel:^0.10
 php artisan werft:install
 ```
 
@@ -107,3 +107,38 @@ The routes below are relative to `/werft/api` with the default prefix. Send `Aut
 | POST | `/runs/{id}/pause`, `/resume`, `/step`, `/cancel` | Control this execution. An invalid transition returns 409 |
 
 Pass an empty object for a workflow with no external inputs. External input values are JSON scalars. Use native PHP object connections inside the workflow. A completed run may have zero published outputs. Inactive branches omit their results. Poll until `completed`, `completed_with_errors`, `cancelled` or `failed`. A paused run waits for resume, step, cancellation or expiry. Every submission creates a distinct run, even if the previous client request timed out.
+
+
+## Laravel MCP
+
+Werft uses Laravel MCP over HTTP. The route is disabled by default. In a host with a bearer guard configure config/werft.php with the guard and any additional authorization middleware.
+
+~~~php
+'mcp_middleware' => ['auth:sanctum', 'throttle:60,1'],
+~~~
+
+Define Laravel gates in the host provider. For example, in a Sanctum app with a dedicated useWerft permission, require the host permission and a scoped personal access token for each capability. Use the same user model as Studio. This example assumes Sanctum is already installed.
+
+~~~php
+foreach (['mcp', 'mcpWrite', 'mcpRun', 'mcpSource', 'mcpDelete'] as $ability) {
+    Gate::define('werft.'.$ability, static fn (User $user): bool =>
+        $user->currentAccessToken() instanceof \Laravel\Sanctum\PersonalAccessToken
+        && $user->tokenCan('werft:'.$ability)
+        && $user->can('useWerft')
+    );
+}
+~~~
+
+| Gate | Access |
+| --- | --- |
+| werft.mcp | Required for all calls. Reads the caller's workspace, inspection data, traces and results. |
+| werft.mcpWrite | Save workflows and publish compositions. |
+| werft.mcpRun | Queue and control runs. Also required for test_node. |
+| werft.mcpSource | Read and deploy PHP. Also requires werft.editSource and the private source_directory. |
+| werft.mcpDelete | Additional grant for workflow or source deletion. |
+
+**Grant source access only to trusted developers.** PHP validation executes code with host privileges. All users share the installed catalog. Use a fresh PHP request process for source changes. Run the normal Werft worker and ensure it can resolve the same user. Apply application access restrictions to MCP middleware separately from browser middleware. Keep tokens out of URLs and workflows.
+
+Rebuild cached configuration and routes after changes. Connect a streamable HTTP MCP client to /werft/mcp under your configured prefix with the host bearer token over HTTPS. Studio workflow keys are scoped to the workflow REST API. Check tools/list and call discover and get_documentation with topic overview. Tool visibility follows the caller's gates.
+
+The six entry points are discover, get_documentation, query, execute, run and develop_node. Operations use a small envelope such as {"operation":"describe_node","arguments":{"type":"text_v1"}}. Read tools.<operation> for the inner schema and a tested example. The [handbook](resources/mcp/overview.md) covers [Studio](resources/mcp/studio.md), [backend](resources/mcp/backend.md), [node development](resources/mcp/nodes.lifecycle.md), [workflow editing](resources/mcp/workflows.editing.md) and [error recovery](resources/mcp/troubleshooting.md). The package tests run documented operations in an isolated Laravel host.
