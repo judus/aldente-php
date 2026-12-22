@@ -8,10 +8,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use stdClass;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Laravel\Exceptions\ResultStorageException;
 use Werft\Laravel\Nodes\SaveFile;
+use Werft\Laravel\Results\ResultLock;
 use Werft\Laravel\Results\ResultPath;
 use Werft\Laravel\Results\StoredResult;
 
@@ -85,14 +87,43 @@ final class ResultController
         return response()->json(compact('items', 'next'));
     }
 
-    public function download(Request $request, string $uuid, string $kind): BinaryFileResponse
+    public function download(Request $request, string $uuid, string $kind): StreamedResponse
     {
-        $item = StoredResult::query()->where('owner', $request->attributes->getString('werft.owner'))->where('uuid', $uuid)->firstOrFail();
-        $path = $item->file($kind === 'workflow');
-        if ($path === null) {
-            abort(404);
-        }
+        $owner = $request->attributes->getString('werft.owner');
 
-        return response()->download($path, basename($path), ['X-Content-Type-Options' => 'nosniff']);
+        // Resolve the ID and pin the inode together. A later rename cannot change
+        // the open handle, and a slow client never holds the writer lock.
+        return ResultLock::run(LOCK_SH, static function () use ($owner, $uuid, $kind): StreamedResponse {
+            $query = StoredResult::query();
+            $query->getQuery()->useWritePdo();
+            $item = $query->where('owner', $owner)->where('uuid', $uuid)->firstOrFail();
+            $path = $item->file($kind === 'workflow');
+            if ($path === null) {
+                abort(404);
+            }
+            $stream = fopen($path, 'rb');
+            if (! $stream) {
+                throw new ResultStorageException('Cannot open result');
+            }
+            $stat = fstat($stream);
+            if (! $stat) {
+                fclose($stream);
+                throw new ResultStorageException('Cannot read result size');
+            }
+
+            return response()->streamDownload(static function () use ($stream, $stat): void {
+                try {
+                    if (fpassthru($stream) !== $stat['size']) {
+                        throw new ResultStorageException('Cannot stream result');
+                    }
+                } finally {
+                    fclose($stream);
+                }
+            }, basename($path), [
+                'Content-Length' => (string) $stat['size'],
+                'Content-Type' => mime_content_type($path) ?: 'application/octet-stream',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        });
     }
 }

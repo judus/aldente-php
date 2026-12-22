@@ -61,19 +61,8 @@ final readonly class ResultWriter
         if (! $disk->makeDirectory($dir)) {
             throw new ResultStorageException('Cannot create results folder');
         }
-        $lock = fopen($disk->path('werft/.results.lock'), 'c');
-        if (! $lock) {
-            throw new ResultStorageException('Cannot open results lock');
-        }
-        try {
-            if (! flock($lock, LOCK_EX)) {
-                throw new ResultStorageException('Cannot lock results folder');
-            }
 
-            return $this->replace($context->nodeId(), $uuid, $path, $recovery, $contents);
-        } finally {
-            fclose($lock);
-        }
+        return ResultLock::run(LOCK_EX, fn () => $this->replace($context->nodeId(), $uuid, $path, $recovery, $contents));
     }
 
     /** Stage both files before replacing either. A previous run must never point at a later run's bytes. */

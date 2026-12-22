@@ -262,8 +262,8 @@ final class PackageTest extends TestCase
             self::fail('Missing workflow');
         }
         self::assertJsonStringEqualsJsonString(json_encode($doc + ['runInputs' => $job['inputs']], JSON_THROW_ON_ERROR), $json);
-        $this->get("$base/results/$key/file")->assertDownload('mytext-22-12-2026.txt');
-        $this->get("$base/results/$key/workflow")->assertDownload('mytext-22-12-2026.workflow.json');
+        $download = $this->get("$base/results/$key/file")->assertDownload('mytext-22-12-2026.txt');
+        $snapshot = $this->get("$base/results/$key/workflow")->assertDownload('mytext-22-12-2026.workflow.json');
         $this->asUser(2);
         $this->getJson("$base/results")->assertJsonCount(0, 'items');
         $this->get("$base/results/$key/file")->assertNotFound();
@@ -275,6 +275,18 @@ final class PackageTest extends TestCase
         $this->postJson("$base/runs", $job + ['document' => $doc])->assertStatus(202);
         Artisan::call('werft:work', ['--once' => true]);
         self::assertSame('New', $disk->get($path));
+        // Laravel sends the body after the controller returns. Run B has now
+        // replaced the text and removed the sidecar while both responses waited.
+        foreach ([[$download, 'Grüezi'], [$snapshot, $json]] as [$response, $expected]) {
+            ob_start();
+            try {
+                $response->baseResponse->sendContent();
+                self::assertSame($expected, ob_get_contents());
+            } finally {
+                ob_end_clean();
+            }
+        }
+        $this->get("$base/results/$key/workflow")->assertNotFound();
         self::assertSame([$path], $disk->allFiles('werft/results'));
         $this->getJson("$base/runs/$id")->assertJsonCount(0, 'files');
         $this->get("$base/results/$key/file")->assertNotFound();
