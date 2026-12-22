@@ -9,7 +9,9 @@ use Illuminate\Http\Request;
 use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Laravel\Exceptions\RunConflict;
 use Werft\Laravel\Execution\Run;
+use Werft\Laravel\Execution\RunControl;
 use Werft\Laravel\Execution\RunQueue;
 use Werft\Laravel\Results\StoredResult;
 
@@ -140,49 +142,16 @@ final class RunController
     public function command(Request $request, string $uuid, string $action): JsonResponse
     {
         $run = $this->find($request, $uuid);
-        $status = $run->status;
-        $change = match ($action) {
-            'cancel' => match ($status) {
-                'queued' => Run::finish('cancelled'),
-                'running','pausing','paused','resuming','stepping' => ['status' => 'cancelling', 'inspection' => null],
-                default => null
-            },
-            'resume','step' => $status === 'paused' ? ['status' => $action === 'resume' ? 'resuming' : 'stepping', 'inspection' => null] : null,
-            'pause' => $status === 'running' ? ['status' => 'pausing'] : null,
-            'breakpoints' => in_array($status, ['queued', 'running', 'paused', 'pausing'], true) ? $this->point($request, $run) : null,
-            default => null,
-        };
-        if (! $change || ! $run->transition($change)) {
-            abort(409, 'Run state changed. Refresh and try again.');
+
+        $body = $action === 'breakpoints' ? $this->body($request) : new stdClass;
+        try {
+            (new RunControl)->apply($run, $action, is_string($body->node ?? null) ? $body->node : null, is_string($body->phase ?? null) ? $body->phase : null);
+        } catch (RunConflict $e) {
+            abort(409, $e->getMessage());
+        } catch (InvalidGraph $e) {
+            abort(422, $e->getMessage());
         }
 
         return response()->json($run->refresh()->summary());
-    }
-
-    /** @return array{breakpoints:array<string,string>} */
-    private function point(Request $request, Run $run): array
-    {
-        $body = $this->body($request);
-        $points = $run->breakpoints;
-        $node = $body->node ?? null;
-        $phase = $body->phase ?? null;
-        if (! is_string($node) || ! is_string($phase)) {
-            abort(422, 'Expected node and phase');
-        }
-        try {
-            RunQueue::checkBreakpoint($node, $phase === 'off' ? 'after' : $phase);
-        } catch (InvalidGraph $error) {
-            abort(422, $error->getMessage());
-        }
-        if (! isset($run->boundaries[$node])) {
-            abort(422, 'Node is not part of this run');
-        }
-        if ($phase === 'off') {
-            unset($points[$node]);
-        } else {
-            $points[$node] = $phase;
-        }
-
-        return ['breakpoints' => $points];
     }
 }

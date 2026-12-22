@@ -11,10 +11,11 @@ use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Laravel\Nodes\SaveFile;
 use Werft\Laravel\Results\ResultPath;
+use Werft\Laravel\Source\SourceStore;
 
 final readonly class RunQueue
 {
-    public function __construct(private Compiler $compiler) {}
+    public function __construct(private Compiler $compiler, private SourceStore $sources) {}
 
     public static function checkBreakpoint(string $node, string $phase): void
     {
@@ -65,14 +66,14 @@ final readonly class RunQueue
         $snapshot = json_encode(compact('document', 'inputs'), JSON_THROW_ON_ERROR);
 
         $ids = [];
-        DB::transaction(function () use (&$ids, $exceptions, $scope, $owner, $actor, $workflow, $name, $snapshot, $points, $copies, $next, $plan) {
-
+        $insert = function () use (&$ids, $exceptions, $scope, $owner, $actor, $workflow, $name, $snapshot, $points, $copies, $next, $plan): void {
             for ($i = 0; $i < $copies; $i++) {
                 $ids[] = $uuid = (string) Str::uuid();
                 Run::query()->create(compact('exceptions', 'scope', 'uuid', 'owner', 'actor', 'workflow', 'name', 'snapshot') + ['priority' => (int) $next, 'status' => 'queued', 'total' => count($plan->steps), 'breakpoints' => $points, 'boundaries' => $plan->boundaries]);
             }
 
-        });
+        };
+        $this->sources->withCatalog(fn () => DB::transaction($insert));
 
         return $ids;
     }
