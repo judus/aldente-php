@@ -34,7 +34,12 @@ final class ValidateWorkflow extends Operation
     public function execute(Arguments $args, Identity $actor): array
     {
         if ($args->has('id') === $args->has('document')) {
-            throw new AgentException('INVALID_ARGUMENTS', 'Expected one graph.', 'Supply either id or document.', 'tools.validate_workflow');
+            throw new AgentException(
+                'INVALID_ARGUMENTS',
+                'Expected one graph.',
+                'Supply either id or document.',
+                'tools.validate_workflow',
+            );
         }
         if ($args->has('id')) {
             $space = app(WorkspaceStore::class)->read($actor->owner)['workspace'];

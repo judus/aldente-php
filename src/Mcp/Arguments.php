@@ -36,7 +36,12 @@ final readonly class Arguments
         }
         $error = (new Validator)->validate($data, json_encode($schema, JSON_THROW_ON_ERROR))->error();
         if ($error) {
-            throw new AgentException('INVALID_ARGUMENTS', DocumentSchema::diagnostic($error), 'Use the exact argument names, required fields and JSON types shown in the tool reference.', 'tools.'.$tool);
+            throw new AgentException(
+                'INVALID_ARGUMENTS',
+                DocumentSchema::diagnostic($error),
+                'Use the exact argument names, required fields and JSON types shown in the tool reference.',
+                'tools.'.$tool,
+            );
         }
 
         return new self($data);

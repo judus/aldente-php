@@ -32,7 +32,12 @@ final class DescribeNode extends Operation
     public function execute(Arguments $args, Identity $actor): array
     {
         $type = $args->string('type');
-        $schema = app(Registry::class)->get($type)->schema ?? throw new AgentException('UNKNOWN_TYPE', "No installed node type $type.", 'Use list_node_types for the exact versioned ID.', 'nodes.lifecycle');
+        $schema = app(Registry::class)->get($type)->schema ?? throw new AgentException(
+            'UNKNOWN_TYPE',
+            "No installed node type $type.",
+            'Use list_node_types for the exact versioned ID.',
+            'nodes.lifecycle',
+        );
         $result = ['type' => $type, 'spec' => $schema->spec()];
         $store = app(SourceStore::class);
         if ($store->canEdit() && Gate::allows('werft.mcpSource') && isset($store->sourceNames()[$type])) {

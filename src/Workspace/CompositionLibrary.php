@@ -22,7 +22,14 @@ final readonly class CompositionLibrary
         $this->compiler->validate($doc);
         foreach ($doc->definitions as $d) {
             if ($d->id === $release->entry && isset($d->publication)) {
-                return ['entry' => $d->id, 'name' => $d->name, 'category' => $release->category, 'description' => $release->description, 'family' => $d->publication->family, 'version' => $d->publication->version];
+                return [
+                    'entry' => $d->id,
+                    'name' => $d->name,
+                    'category' => $release->category,
+                    'description' => $release->description,
+                    'family' => $d->publication->family,
+                    'version' => $d->publication->version,
+                ];
             }
         }
         throw new InvalidWorkspace('Missing composition entry.');
@@ -89,8 +96,8 @@ final readonly class CompositionLibrary
         $entry = $root->id;
         $bundle = (object) ['format' => 1, 'root' => ['nodes' => [], 'cables' => []], 'definitions' => array_values($copies)];
         $space->releases[] = (object) (compact('entry', 'category', 'description', 'bundle') + ['published' => now()->getTimestampMs(), 'source' => compact('file', 'type')]);
-        $revision = $this->library->commit($owner,$revision,$space);
+        $revision = $this->library->commit($owner, $revision, $space);
 
-        return compact('entry','version','family','revision');
+        return compact('entry', 'version', 'family', 'revision');
     }
 }

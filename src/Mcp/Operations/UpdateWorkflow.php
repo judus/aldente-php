@@ -20,7 +20,12 @@ final class UpdateWorkflow extends Operation
 
     public function inputs(JsonSchema $s): array
     {
-        return ['id' => $s->string()->format('uuid')->required(), 'revision' => $s->string()->format('uuid')->required(), 'name' => $s->string()->min(1)->max(80), 'document' => $s->object()->required()];
+        return [
+            'id' => $s->string()->format('uuid')->required(),
+            'revision' => $s->string()->format('uuid')->required(),
+            'name' => $s->string()->min(1)->max(80),
+            'document' => $s->object()->required(),
+        ];
     }
 
     public function outputs(JsonSchema $s): array
@@ -30,6 +35,12 @@ final class UpdateWorkflow extends Operation
 
     public function execute(Arguments $args, Identity $actor): array
     {
-        return ['revision' => app(WorkflowLibrary::class)->update($actor->owner, $args->string('revision'), $args->string('id'), $args->optional('name'), $args->object('document'))];
+        return ['revision' => app(WorkflowLibrary::class)->update(
+            $actor->owner,
+            $args->string('revision'),
+            $args->string('id'),
+            $args->optional('name'),
+            $args->object('document'),
+        )];
     }
 }

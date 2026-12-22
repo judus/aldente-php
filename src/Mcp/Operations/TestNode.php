@@ -38,10 +38,25 @@ final class TestNode extends Operation
         $type = $args->string('type');
         $schema = app(Registry::class)->get($type)?->schema;
         if (! $schema || ! isset(app(SourceStore::class)->sourceNames()[$type])) {
-            throw new AgentException('NO_CUSTOM_NODE', 'A saved PHP node is required.', 'Use describe_node to check its type and source.', 'nodes.lifecycle');
+            throw new AgentException(
+                'NO_CUSTOM_NODE',
+                'A saved PHP node is required.',
+                'Use describe_node to check its type and source.',
+                'nodes.lifecycle',
+            );
         }
         $doc = NodeTest::document($schema);
-        $ids = app(RunQueue::class)->submit($actor->owner, $actor->actor, (string) Str::uuid(), 'Test '.$type, $doc, $args->object('inputs'), new \stdClass, 1, false);
+        $ids = app(RunQueue::class)->submit(
+            $actor->owner,
+            $actor->actor,
+            (string) Str::uuid(),
+            'Test '.$type,
+            $doc,
+            $args->object('inputs'),
+            new \stdClass,
+            1,
+            false,
+        );
 
         return ['run' => $ids[0]];
     }

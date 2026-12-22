@@ -25,7 +25,11 @@ final class ReadNodeSource extends Operation
 
     public function outputs(JsonSchema $s): array
     {
-        return ['name' => $s->string()->pattern('^[A-Z][A-Za-z0-9]{0,55}$')->required(), 'source' => $s->string()->min(1)->required(), 'revision' => $s->string()->pattern('^[a-f0-9]{64}$')->required()];
+        return [
+            'name' => $s->string()->pattern('^[A-Z][A-Za-z0-9]{0,55}$')->required(),
+            'source' => $s->string()->min(1)->required(),
+            'revision' => $s->string()->pattern('^[a-f0-9]{64}$')->required(),
+        ];
     }
 
     public function execute(Arguments $args, Identity $actor): array

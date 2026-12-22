@@ -89,6 +89,6 @@ final readonly class WorkflowLibrary
             $space->active = $space->open[0];
         }
 
-        return $this->commit($owner,$revision,$space);
+        return $this->commit($owner, $revision, $space);
     }
 }

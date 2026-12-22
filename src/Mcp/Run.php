@@ -16,5 +16,6 @@ final class Run extends OperationTool
 
     protected array $operations = [
         Operations\RunWorkflow::class,
-        Operations\ControlRun::class];
+        Operations\ControlRun::class,
+    ];
 }

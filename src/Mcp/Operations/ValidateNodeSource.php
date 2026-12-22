@@ -21,7 +21,11 @@ final class ValidateNodeSource extends Operation
 
     public function inputs(JsonSchema $s): array
     {
-        return ['name' => $s->string()->pattern('^[A-Z][A-Za-z0-9]{0,55}$')->required(), 'source' => $s->string()->min(1)->max(65536)->required(), 'revision' => $s->string()->pattern('^[a-f0-9]{64}$')];
+        return [
+            'name' => $s->string()->pattern('^[A-Z][A-Za-z0-9]{0,55}$')->required(),
+            'source' => $s->string()->min(1)->max(65536)->required(),
+            'revision' => $s->string()->pattern('^[a-f0-9]{64}$'),
+        ];
     }
 
     public function outputs(JsonSchema $s): array

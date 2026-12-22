@@ -22,7 +22,12 @@ final class ControlRun extends Operation
 
     public function inputs(JsonSchema $s): array
     {
-        return ['id' => $s->string()->format('uuid')->required(), 'action' => $s->string()->enum(['pause', 'step', 'resume', 'cancel', 'breakpoints'])->required(), 'node' => $s->string()->min(1), 'phase' => $s->string()->enum(['before', 'after', 'off'])];
+        return [
+            'id' => $s->string()->format('uuid')->required(),
+            'action' => $s->string()->enum(['pause', 'step', 'resume', 'cancel', 'breakpoints'])->required(),
+            'node' => $s->string()->min(1),
+            'phase' => $s->string()->enum(['before', 'after', 'off']),
+        ];
     }
 
     public function outputs(JsonSchema $s): array
@@ -36,7 +41,12 @@ final class ControlRun extends Operation
         $action = $args->string('action');
         $point = $action === 'breakpoints';
         if ($point !== $args->has('node') || $point !== $args->has('phase')) {
-            throw new AgentException('INVALID_BREAKPOINT', 'Breakpoint fields do not match the action.', 'Supply both node and phase only for breakpoints.', 'runs.debugging');
+            throw new AgentException(
+                'INVALID_BREAKPOINT',
+                'Breakpoint fields do not match the action.',
+                'Supply both node and phase only for breakpoints.',
+                'runs.debugging',
+            );
         }
         app(RunControl::class)->apply($run, $action, $args->optional('node'), $args->optional('phase'));
 

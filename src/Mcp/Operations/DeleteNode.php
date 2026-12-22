@@ -21,7 +21,10 @@ final class DeleteNode extends Operation
 
     public function inputs(JsonSchema $s): array
     {
-        return ['name' => $s->string()->pattern('^[A-Z][A-Za-z0-9]{0,55}$')->required(), 'revision' => $s->string()->pattern('^[a-f0-9]{64}$')->required()];
+        return [
+            'name' => $s->string()->pattern('^[A-Z][A-Za-z0-9]{0,55}$')->required(),
+            'revision' => $s->string()->pattern('^[a-f0-9]{64}$')->required(),
+        ];
     }
 
     public function outputs(JsonSchema $s): array

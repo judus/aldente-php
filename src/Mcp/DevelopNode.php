@@ -19,5 +19,6 @@ final class DevelopNode extends OperationTool
         Operations\CreateNode::class,
         Operations\UpdateNode::class,
         Operations\TestNode::class,
-        Operations\DeleteNode::class];
+        Operations\DeleteNode::class,
+    ];
 }

@@ -30,8 +30,9 @@ final readonly class WorkspaceValidator
     /** @phpstan-assert Workspace $space */
     private function validate(mixed $space): void
     {
-        if ($this->schema->error($space) !== null) {
-            throw new InvalidWorkspace('Invalid workspace record');
+        $reason = $this->schema->error($space);
+        if ($reason !== null) {
+            throw new InvalidWorkspace('Invalid workspace record. '.$reason);
         }
     }
 

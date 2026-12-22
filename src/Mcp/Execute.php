@@ -18,5 +18,6 @@ final class Execute extends OperationTool
         Operations\CreateWorkflow::class,
         Operations\UpdateWorkflow::class,
         Operations\DeleteWorkflow::class,
-        Operations\PublishComposition::class];
+        Operations\PublishComposition::class,
+    ];
 }

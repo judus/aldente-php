@@ -106,6 +106,12 @@ final class PackageTest extends TestCase
         return $this->getJson("$url/$id")->assertOk();
     }
 
+    public function test_mcp_is_unmounted_without_host_opt_in(): void
+    {
+        $this->asUser(1);
+        $this->postJson('/internal/flows/mcp', [])->assertNotFound();
+    }
+
     public function test_remote_key_is_scoped_and_inputs_are_checked_before_queuing(): void
     {
         $this->asUser(1);

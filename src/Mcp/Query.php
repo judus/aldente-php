@@ -24,5 +24,6 @@ final class Query extends OperationTool
         Operations\ListRuns::class,
         Operations\InspectRun::class,
         Operations\ListResults::class,
-        Operations\ReadResult::class];
+        Operations\ReadResult::class,
+    ];
 }

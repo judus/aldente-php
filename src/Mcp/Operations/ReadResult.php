@@ -20,12 +20,20 @@ final class ReadResult extends Operation
 
     public function inputs(JsonSchema $s): array
     {
-        return ['id' => $s->string()->format('uuid')->required(), 'offset' => $s->integer()->min(0)->max(2147483647), 'kind' => $s->string()->enum(['file', 'workflow'])];
+        return [
+            'id' => $s->string()->format('uuid')->required(),
+            'offset' => $s->integer()->min(0)->max(2147483647),
+            'kind' => $s->string()->enum(['file', 'workflow']),
+        ];
     }
 
     public function outputs(JsonSchema $s): array
     {
-        return ['base64' => $s->string()->required(), 'bytes' => $s->integer()->min(0)->max(2147483647)->required(), 'next' => $s->integer()->nullable()->required()];
+        return [
+            'base64' => $s->string()->required(),
+            'bytes' => $s->integer()->min(0)->max(2147483647)->required(),
+            'next' => $s->integer()->nullable()->required(),
+        ];
     }
 
     public function execute(Arguments $args, Identity $actor): array
@@ -41,7 +49,12 @@ final class ReadResult extends Operation
                 throw new \RuntimeException('Result stat failed.');
             }
             if ($offset > $size) {
-                throw new AgentException('INVALID_OFFSET', 'Offset exceeds the file length.', 'Start at zero and follow next until null.', 'tools.read_result');
+                throw new AgentException(
+                    'INVALID_OFFSET',
+                    'Offset exceeds the file length.',
+                    'Start at zero and follow next until null.',
+                    'tools.read_result',
+                );
             }
             $data = file_get_contents($path, false, null, $offset, 12288);
             if ($data === false) {

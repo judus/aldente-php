@@ -52,7 +52,11 @@ final class Handbook
         }
         $topics = array_values(array_filter(array_keys($this->topics()), fn ($topic) => mb_stripos($topic, $filter) !== false));
 
-        return ['operations' => (object) $operations, 'topics' => $topics, 'reference' => 'get_documentation(topic="tools.<operation>")'];
+        return [
+            'operations' => (object) $operations,
+            'topics' => $topics,
+            'reference' => 'get_documentation(topic="tools.<operation>")',
+        ];
     }
 
     /** @return array<string,mixed> */
@@ -67,7 +71,10 @@ final class Handbook
         }
         foreach ($this->tools() as $tool) {
             if ($topic === 'tools.'.$tool->name()) {
-                return ['tool' => $tool->toArray(), 'usage' => 'Use discover to list operations. Ask for tools.<operation> for the inner arguments.'];
+                return [
+                    'tool' => $tool->toArray(),
+                    'usage' => 'Use discover to list operations. Ask for tools.<operation> for the inner arguments.',
+                ];
             }
             if (! $tool instanceof OperationTool) {
                 continue;
@@ -81,9 +88,22 @@ final class Handbook
                     throw new \LogicException('Missing Werft operation example.');
                 }
 
-                return ['tool' => $tool->name(), 'operation' => $name, 'description' => $op->description(), 'inputSchema' => $op->inputSchema(), 'outputSchema' => $op->outputSchema(), 'example' => ['operation' => $name, 'arguments' => $examples->$name], 'note' => 'Substitute live IDs, revisions and source. Read troubleshooting for the error envelope.'];
+                return [
+                    'tool' => $tool->name(),
+                    'operation' => $name,
+                    'description' => $op->description(),
+                    'inputSchema' => $op->inputSchema(),
+                    'outputSchema' => $op->outputSchema(),
+                    'example' => ['operation' => $name, 'arguments' => $examples->$name],
+                    'note' => 'Substitute live IDs, revisions and source. Read troubleshooting for the error envelope.',
+                ];
             }
         }
-        throw new AgentException('UNKNOWN_TOPIC', 'No matching documentation is available.', 'Call discover and choose an exact topic or tools.<operation> from the permitted list.', 'overview');
+        throw new AgentException(
+            'UNKNOWN_TOPIC',
+            'No matching documentation is available.',
+            'Call discover and choose an exact topic or tools.<operation> from the permitted list.',
+            'overview',
+        );
     }
 }

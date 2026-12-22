@@ -25,7 +25,13 @@ final class ReadWorkflow extends Operation
 
     public function outputs(JsonSchema $s): array
     {
-        return ['id' => $s->string()->format('uuid')->required(), 'name' => $s->string()->min(1)->required(), 'revision' => $s->string()->format('uuid')->required(), 'document' => $s->object()->required(), 'hasDraft' => $s->boolean()->required()];
+        return [
+            'id' => $s->string()->format('uuid')->required(),
+            'name' => $s->string()->min(1)->required(),
+            'revision' => $s->string()->format('uuid')->required(),
+            'document' => $s->object()->required(),
+            'hasDraft' => $s->boolean()->required(),
+        ];
     }
 
     public function execute(Arguments $args, Identity $actor): array
@@ -35,9 +41,20 @@ final class ReadWorkflow extends Operation
         $file = app(WorkflowLibrary::class)->file($space, $args->string('id'));
         $document = $args->optional('version') === 'draft' ? $file->draft : $file->saved;
         if (! $document) {
-            throw new AgentException('VERSION_UNAVAILABLE', 'This version is absent.', 'Check saved and draft flags in list_workflows.', 'workflows.editing');
+            throw new AgentException(
+                'VERSION_UNAVAILABLE',
+                'This version is absent.',
+                'Check saved and draft flags in list_workflows.',
+                'workflows.editing',
+            );
         }
 
-        return ['id' => $file->id, 'name' => $file->name, 'revision' => $state['revision'], 'document' => $document, 'hasDraft' => $file->draft !== null];
+        return [
+            'id' => $file->id,
+            'name' => $file->name,
+            'revision' => $state['revision'],
+            'document' => $document,
+            'hasDraft' => $file->draft !== null,
+        ];
     }
 }

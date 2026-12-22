@@ -9,12 +9,14 @@ use Laravel\Mcp\ResponseFactory;
 
 final class AgentException extends \RuntimeException
 {
+    /** @param array<string,string|int|null> $context */
     public function __construct(
         public readonly string $reason,
         string $message,
         public readonly string $correction,
         public readonly string $topic,
         public readonly RetryPolicy $retry = RetryPolicy::CorrectInput,
+        public readonly array $context = [],
     ) {
         parent::__construct($message);
     }
@@ -26,7 +28,7 @@ final class AgentException extends \RuntimeException
 
         return Response::make(Response::error($text))->withStructuredContent(['error' => [
             'code' => $this->reason, 'message' => $message, 'correction' => $this->correction,
-            'topic' => $this->topic, 'retry' => $this->retry->value,
+            'topic' => $this->topic, 'retry' => $this->retry->value, 'context' => (object) $this->context,
         ]]);
     }
 }

@@ -20,16 +20,36 @@ final class PublishComposition extends Operation
 
     public function inputs(JsonSchema $s): array
     {
-        return ['id' => $s->string()->format('uuid')->required(), 'revision' => $s->string()->format('uuid')->required(), 'definition' => $s->string()->min(1)->required(), 'family' => $s->string()->format('uuid'), 'category' => $s->string()->min(1)->required(), 'description' => $s->string()->max(500)];
+        return [
+            'id' => $s->string()->format('uuid')->required(),
+            'revision' => $s->string()->format('uuid')->required(),
+            'definition' => $s->string()->min(1)->required(),
+            'family' => $s->string()->format('uuid'),
+            'category' => $s->string()->min(1)->required(),
+            'description' => $s->string()->max(500),
+        ];
     }
 
     public function outputs(JsonSchema $s): array
     {
-        return ['revision' => $s->string()->format('uuid')->required(), 'entry' => $s->string()->format('uuid')->required(), 'version' => $s->integer()->min(0)->max(2147483647)->required(), 'family' => $s->string()->format('uuid')->required()];
+        return [
+            'revision' => $s->string()->format('uuid')->required(),
+            'entry' => $s->string()->format('uuid')->required(),
+            'version' => $s->integer()->min(0)->max(2147483647)->required(),
+            'family' => $s->string()->format('uuid')->required(),
+        ];
     }
 
     public function execute(Arguments $args, Identity $actor): array
     {
-        return app(CompositionLibrary::class)->publish($actor->owner, $args->string('revision'), $args->string('id'), $args->string('definition'), $args->optional('family'), trim($args->string('category')), trim($args->optional('description') ?? ''));
+        return app(CompositionLibrary::class)->publish(
+            $actor->owner,
+            $args->string('revision'),
+            $args->string('id'),
+            $args->string('definition'),
+            $args->optional('family'),
+            trim($args->string('category')),
+            trim($args->optional('description') ?? ''),
+        );
     }
 }

@@ -23,7 +23,11 @@ final class ListWorkflows extends Operation
 
     public function outputs(JsonSchema $s): array
     {
-        return ['items' => $s->array()->required(), 'total' => $s->integer()->min(0)->max(2147483647)->required(), 'revision' => $s->string()->nullable()->required()];
+        return [
+            'items' => $s->array()->required(),
+            'total' => $s->integer()->min(0)->max(2147483647)->required(),
+            'revision' => $s->string()->nullable()->required(),
+        ];
     }
 
     public function execute(Arguments $args, Identity $actor): array
