@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph;
+namespace Werft\Graph\Catalog;
+
+use Werft\Graph\NodeInterface;
+use Werft\Graph\NodeSchema;
 
 /** A registered executable class and its validated contract. */
 final readonly class Operation

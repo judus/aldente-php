@@ -3,15 +3,14 @@
 declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 use Werft\Graph;
-use Werft\Graph\Compiler;
+use Werft\Graph\Catalog\Registry;
+use Werft\Graph\Compilation\Compiler;
+use Werft\Graph\Execution\Runner;
 use Werft\Graph\ExecutionContextInterface;
 use Werft\Graph\Input;
-use Werft\Graph\InvalidGraph;
 use Werft\Graph\NodeInterface;
 use Werft\Graph\NodeSchema;
 use Werft\Graph\Output;
-use Werft\Graph\Registry;
-use Werft\Graph\Runner;
 use Werft\Graph\UI\Dropdown;
 use Werft\Graph\UI\Group;
 use Werft\Graph\UI\Knob;
@@ -19,6 +18,7 @@ use Werft\Graph\UI\NumberInput;
 use Werft\Graph\UI\Row;
 use Werft\Graph\UI\Separator;
 use Werft\Graph\UI\Slider;
+use Werft\Graph\Validation\InvalidGraph;
 
 interface User {}
 final class Person implements User
@@ -163,7 +163,7 @@ final class SchemaTest extends TestCase
 
     public function test_wrong_getters_and_unknown_fields_fail_explicitly(): void
     {
-        $context = new Graph\ExecutionContext('test', ['value' => 1, 'flag' => false, 'person' => new Person], []);
+        $context = new Graph\Execution\ExecutionContext('test', ['value' => 1, 'flag' => false, 'person' => new Person], []);
         self::assertFalse($context->getBool('flag'));
         self::assertFalse($context->isConnected('flag'));
         foreach ([fn () => $context->getString('value'), fn () => $context->getFloat('value'), fn () => $context->getInt('missing'), fn () => $context->isConnected('missing'), fn () => $context->getObject('person', DateTime::class)] as $get) {
@@ -213,6 +213,6 @@ final class SchemaTest extends TestCase
     public function test_discovery_validates_widget_defaults(): void
     {
         $this->expectException(LogicException::class);
-        new NumberInput('qty',0,10,2,3);
+        new NumberInput('qty', 0, 10, 2, 3);
     }
 }

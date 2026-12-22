@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
-use Werft\Graph\Signal;
+use Werft\Graph\Validation\Signal;
 
 abstract readonly class Range extends Control
 {

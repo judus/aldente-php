@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph;
+namespace Werft\Graph\Execution;
 
 use LogicException;
+use Werft\Graph\ExecutionContextInterface;
 
 final readonly class ExecutionContext implements ExecutionContextInterface
 {

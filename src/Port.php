@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Werft\Graph;
 
+use Werft\Graph\Validation\Signal;
+
 abstract readonly class Port
 {
     public string $label;

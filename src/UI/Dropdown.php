@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
-use Werft\Graph\TextLength;
+use Werft\Graph\Validation\TextLength;
 
 final readonly class Dropdown extends Control
 {

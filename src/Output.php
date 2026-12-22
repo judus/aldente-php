@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werft\Graph;
 
 use Closure;
+use Werft\Graph\Validation\Signal;
 
 final readonly class Output extends Port
 {

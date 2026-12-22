@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
-use Werft\Graph\InvalidGraph;
-use Werft\Graph\Signal;
-use Werft\Graph\TextLength;
+use Werft\Graph\Validation\InvalidGraph;
+use Werft\Graph\Validation\Signal;
+use Werft\Graph\Validation\TextLength;
 
 abstract readonly class Control implements Element
 {

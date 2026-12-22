@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph;
+namespace Werft\Graph\Catalog;
 
 final class Registry
 {

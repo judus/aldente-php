@@ -2,11 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph;
+namespace Werft\Graph\Compilation;
 
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Validator;
 use stdClass;
+use Werft\Graph\Catalog\Operation;
+use Werft\Graph\Catalog\Registry;
+use Werft\Graph\Validation\InvalidGraph;
+use Werft\Graph\Validation\Signal;
+use Werft\Graph\Validation\TextLength;
 
 /** @phpstan-type Ports array<string,array<string,Slot>> */
 final class Compiler
@@ -29,7 +34,7 @@ final class Compiler
     public function __construct(private readonly Registry $registry)
     {
         $this->validator = new Validator;
-        $this->schema = json_decode(file_get_contents(__DIR__.'/../workflow.schema.json'), false, 64, JSON_THROW_ON_ERROR);
+        $this->schema = json_decode(file_get_contents(__DIR__.'/../../workflow.schema.json'), false, 64, JSON_THROW_ON_ERROR);
     }
 
     /** Check even unplaced definitions. Drafts may have unplugged sockets.

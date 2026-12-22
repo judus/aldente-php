@@ -2,6 +2,19 @@
 
 The host explicitly registers trusted node classes and provides a resolver for their constructors. Install with `composer install` and run `composer check`.
 
+## Source map
+
+Start with the authoring API in `src/`. NodeInterface and ExecutionContextInterface define the two sides of a call. NodeSchema, Port, Input and Output define the graph contract.
+
+| Folder | Responsibility |
+| --- | --- |
+| UI | Control definitions, layout and reusable groups |
+| Nodes | Built-in node implementations |
+| Catalog | Registry of executable classes and their schemas |
+| Compilation | Compile workflows and expand compositions into steps and slots |
+| Execution | Resolve inputs, run the steps and deliver terminal outputs |
+| Validation | Check signal types, names and lengths, and report invalid graphs |
+
 ## Write a node
 
 Declare the contract in `getSchema()`. Implement the behavior in `execute()`.

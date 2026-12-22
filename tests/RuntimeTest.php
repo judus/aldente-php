@@ -3,14 +3,14 @@
 declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 use Werft\Graph;
-use Werft\Graph\ChangeCase;
-use Werft\Graph\Compiler;
-use Werft\Graph\InvalidGraph;
-use Werft\Graph\Join;
-use Werft\Graph\Length;
-use Werft\Graph\Registry;
-use Werft\Graph\Runner;
-use Werft\Graph\Text;
+use Werft\Graph\Catalog\Registry;
+use Werft\Graph\Compilation\Compiler;
+use Werft\Graph\Execution\Runner;
+use Werft\Graph\Nodes\ChangeCase;
+use Werft\Graph\Nodes\Join;
+use Werft\Graph\Nodes\Length;
+use Werft\Graph\Nodes\Text;
+use Werft\Graph\Validation\InvalidGraph;
 
 final class Counted implements Graph\NodeInterface
 {

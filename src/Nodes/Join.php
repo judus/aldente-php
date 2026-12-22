@@ -2,7 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph;
+namespace Werft\Graph\Nodes;
+
+use Werft\Graph\ExecutionContextInterface;
+use Werft\Graph\Input;
+use Werft\Graph\NodeInterface;
+use Werft\Graph\NodeSchema;
+use Werft\Graph\Output;
+use Werft\Graph\UI;
 
 final class Join implements NodeInterface
 {

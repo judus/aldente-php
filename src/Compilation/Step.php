@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph;
+namespace Werft\Graph\Compilation;
+
+use Werft\Graph\Catalog\Operation;
+use Werft\Graph\UI;
 
 final class Step
 {
