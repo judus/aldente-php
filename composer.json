@@ -34,7 +34,7 @@
             "url": "../graph-laravel",
             "options": {
                 "versions": {
-                    "werft/graph-laravel": "0.8.0"
+                    "werft/graph-laravel": "0.8.1"
                 },
                 "symlink": true,
                 "reference": "config"

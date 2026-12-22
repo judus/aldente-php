@@ -4,7 +4,7 @@ Standalone is a Laravel 13 application that loads the same werft/graph-laravel p
 
 ## Run from source
 
-Keep graph-php, graph-laravel, standalone, library, backend and demo in sibling directories. The build uses PHP 8.3+, Composer, mbstring, PDO SQLite, Node 24 and npm. Chrome is used in the browser checks.
+Keep graph-php, graph-laravel, standalone, library, graph-model, backend and demo in sibling directories. The build uses PHP 8.3+, Composer, mbstring, PDO SQLite, Node 24 and npm. Chrome is used in the browser checks.
 
 ```sh
 composer setup
