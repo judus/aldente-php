@@ -12,8 +12,7 @@ use ReflectionType;
 /** Only explicit, invokable classes in the host registry are executable. */
 final readonly class Operation
 {
-    /** @param class-string $class
-     * @param array<string, string> $inputs
+    /** @param array<string, string> $inputs
      * @param array<string, string|bool|int> $defaults */
     private function __construct(
         public string $class,
@@ -32,37 +31,65 @@ final readonly class Operation
             throw new LogicException("Invalid Werft node $class");
         }
         $node = $attributes[0]->newInstance();
-        if (! preg_match('/^[a-z][a-z0-9_]{0,55}_v[1-9][0-9]{0,5}$/D', $node->id) || trim($node->title) === '' || trim($node->category) === '') {
-            throw new LogicException("Expected a versioned node ID, title and category on $class");
-        }
         $method = $reflection->getMethod('__invoke');
         if (! $method->isPublic() || $method->isStatic() || $method->isVariadic()) {
             throw new LogicException("Invalid node method on $class");
         }
-        $inputs = $defaults = [];
+        $parameters = [];
         foreach ($method->getParameters() as $param) {
-            $name = $param->getName();
-            if ($param->isPassedByReference() || ! preg_match('/^[a-z][a-zA-Z0-9_]{0,63}$/D', $name) || in_array($name, ['constructor', 'toString', 'valueOf', 'toLocaleString', 'isPrototypeOf', 'hasOwnProperty', 'propertyIsEnumerable'], true)) {
-                throw new LogicException("Invalid node parameter $name");
+            if ($param->isPassedByReference()) {
+                throw new LogicException('References are not allowed');
             }
-            $type = self::type($param->getType());
-            if (! $param->isDefaultValueAvailable()) {
-                $inputs[$name] = $type;
-            } else {
-                $value = $param->getDefaultValue();
-                if (! self::accepts($type, $value) || (is_string($value) && self::length($value) > 120)) {
-                    throw new LogicException("Invalid default for $name");
-                }
-                $defaults[$name] = $value;
-            }
+            $parameters[$param->getName()] = [
+                'type' => self::type($param->getType()),
+                'optional' => $param->isDefaultValueAvailable(),
+                'default' => $param->isDefaultValueAvailable() ? $param->getDefaultValue() : null,
+            ];
         }
 
-        return new self($class, $node, $inputs, $defaults, self::type($method->getReturnType()));
+        return self::signature($class, $node, $parameters, self::type($method->getReturnType()));
+    }
+
+    /** @param array<string,array{type:string,optional:bool,default:mixed}> $parameters */
+    public static function signature(string $class, Node $node, array $parameters, string $output): self
+    {
+        if (! preg_match('/^[a-z][a-z0-9_]{0,55}_v[1-9][0-9]{0,5}$/D', $node->id) || trim($node->title) === '' || trim($node->category) === '') {
+            throw new LogicException("Expected a versioned node ID, title and category on $class");
+        }
+
+        self::scalar($output);
+        $inputs = $defaults = [];
+        foreach ($parameters as $name => $param) {
+            if (! preg_match('/^[a-z][a-zA-Z0-9_]{0,63}$/D', $name) || in_array($name, ['constructor', 'toString', 'valueOf', 'toLocaleString', 'isPrototypeOf', 'hasOwnProperty', 'propertyIsEnumerable'], true)) {
+                throw new LogicException("Invalid node parameter $name");
+            }
+            $type = $param['type'];
+            self::scalar($type);
+            if (! $param['optional']) {
+                $inputs[$name] = $type;
+
+                continue;
+            }
+            $value = $param['default'];
+            if (! self::accepts($type, $value) || (is_string($value) && self::length($value) > 120)) {
+                throw new LogicException("Invalid default for $name");
+            }
+            $defaults[$name] = $value;
+        }
+
+        return new self($class, $node, $inputs, $defaults, $output);
+    }
+
+    private static function scalar(string $name): void
+    {
+        if (! in_array($name, ['string', 'int', 'bool'], true)) {
+            throw new LogicException('Node signatures require string, bool or int types');
+        }
     }
 
     private static function type(?ReflectionType $t): string
     {
-        if (! $t instanceof ReflectionNamedType || $t->allowsNull() || ! in_array($t->getName(), ['string', 'bool', 'int'], true)) {
+        if (! $t instanceof ReflectionNamedType || $t->allowsNull()) {
             throw new LogicException('Node signatures require string, bool or int types');
         }
 

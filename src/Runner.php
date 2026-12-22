@@ -8,7 +8,7 @@ use Closure;
 
 final readonly class Runner
 {
-    /** @param Closure(class-string):callable $resolve */
+    /** @param Closure(string):callable $resolve */
     public function __construct(private Compiler $compiler, private Closure $resolve) {}
 
     /** @return list<array{id:string,title:string,value:string|int|bool}> */

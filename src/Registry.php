@@ -13,13 +13,18 @@ final class Registry
     public function __construct(array $classes)
     {
         foreach ($classes as $class) {
-            $op = Operation::describe($class);
-            $id = $op->node->id;
-            if (isset($this->operations[$id])) {
-                throw new \LogicException("Duplicate node $id");
-            }
-            $this->operations[$id] = $op;
+            $this->register(Operation::describe($class));
         }
+    }
+
+    public function register(Operation $op): void
+    {
+
+        $id = $op->node->id;
+        if (isset($this->operations[$id])) {
+            throw new \LogicException("Duplicate node $id");
+        }
+        $this->operations[$id] = $op;
     }
 
     public function get(string $type): ?Operation
