@@ -47,16 +47,32 @@ final class RuntimeTest extends TestCase
         $source = $this->block('a', 'text_v1');
         $inner = $this->composition('inner', $source, [$this->binding('out', 'a', 'result')], [$this->binding('title', 'a', 'text')]);
         $outer = $this->composition('outer', $this->block('b', 'inner'), [$this->binding('out', 'b', 'out')], [$this->binding('value', 'b', 'title')]);
-        $doc = $this->doc([$this->block('first', 'outer', ['value' => 'hello']), $this->block('last', 'case_v1')], [$this->wire('first', 'last', 'text', 'out')], [$outer, $inner]);
+        $doc = $this->doc([$this->block('first', 'outer', ['value' => 'hello']), $this->block('last', 'case_v1')], [$this->wire('first', 'last', 'text', 'out')], [$outer, $inner], [$this->binding('text', 'last', 'result')]);
         self::assertSame('HELLO', $this->runner->run($doc)[0]['value']);
         $source->type = 'outer';
         $this->expectException(InvalidGraph::class);
         $this->runner->run($doc);
     }
 
+    public function test_binding_defaults_overrides_and_boundaries(): void
+    {
+        $doc = $this->doc([$this->block('a', 'counted_v1'), $this->block('b', 'case_v1')], [$this->wire('a', 'b')]);
+        self::assertSame([], $this->runner->run($doc));
+        $doc->interface = (object) ['inputs' => [], 'parameters' => [$this->binding('title', 'a', 'value')], 'outputs' => [$this->binding('original', 'a', 'result'), $this->binding('upper', 'b', 'result')]];
+        $events = [];
+        $result = $this->runner->run($doc, ['title' => 'hello'], function (Graph\Execution\Frame $frame) use (&$events): void {
+            $events[] = [$frame->id, $frame->outputs !== null];
+        });
+        self::assertSame(['original' => 'hello', 'upper' => 'HELLO'], array_column($result, 'value', 'id'));
+        self::assertSame([['a', false], ['a', true], ['b', false], ['b', true]], $events);
+        self::assertSame('x', $this->runner->run($doc)[0]['value']);
+        $this->expectException(InvalidGraph::class);
+        $this->runner->run($doc, ['private' => 1]);
+    }
+
     public function test_fanout_evaluates_once(): void
     {
-        $doc = $this->doc([$this->block('a', 'counted_v1'), $this->block('b', 'join_v1')], [$this->wire('a', 'b', 'first'), $this->wire('a', 'b', 'second')]);
+        $doc = $this->doc([$this->block('a', 'counted_v1'), $this->block('b', 'join_v1')], [$this->wire('a', 'b', 'first'), $this->wire('a', 'b', 'second')], outputs: [$this->binding('joined', 'b', 'result')]);
         self::assertSame('x x', $this->runner->run($doc)[0]['value']);
         self::assertSame(1, Counted::$calls);
     }

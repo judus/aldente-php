@@ -47,9 +47,6 @@ final readonly class NodeSchema
         self::checkList($inputs, Input::class);
         self::checkList($outputs, Output::class);
         self::checkList($controls, Element::class);
-        if (! $outputs) {
-            throw new InvalidNodeSchema("Declare at least one output on $id");
-        }
 
         $in = $out = $fields = [];
         foreach ($inputs as $input) {

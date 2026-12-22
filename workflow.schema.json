@@ -128,6 +128,43 @@
         "cables"
       ],
       "additionalProperties": false
+    },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
+              },
+              "port": {
+                "type": "string",
+                "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
+              }
+            },
+            "required": [
+              "node",
+              "port"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 128,
+      "minItems": 0
     }
   },
   "type": "object",
@@ -174,115 +211,13 @@
             "additionalProperties": false
           },
           "inputs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                },
-                "target": {
-                  "type": "object",
-                  "properties": {
-                    "node": {
-                      "type": "string",
-                      "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                    },
-                    "port": {
-                      "type": "string",
-                      "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                    }
-                  },
-                  "required": [
-                    "node",
-                    "port"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "id",
-                "target"
-              ],
-              "additionalProperties": false
-            },
-            "maxItems": 128,
-            "minItems": 0
+            "$ref": "#/$defs/bindings"
           },
           "outputs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                },
-                "target": {
-                  "type": "object",
-                  "properties": {
-                    "node": {
-                      "type": "string",
-                      "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                    },
-                    "port": {
-                      "type": "string",
-                      "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                    }
-                  },
-                  "required": [
-                    "node",
-                    "port"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "id",
-                "target"
-              ],
-              "additionalProperties": false
-            },
-            "maxItems": 128,
-            "minItems": 0
+            "$ref": "#/$defs/bindings"
           },
           "parameters": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                },
-                "target": {
-                  "type": "object",
-                  "properties": {
-                    "node": {
-                      "type": "string",
-                      "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                    },
-                    "port": {
-                      "type": "string",
-                      "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
-                    }
-                  },
-                  "required": [
-                    "node",
-                    "port"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "id",
-                "target"
-              ],
-              "additionalProperties": false
-            },
-            "maxItems": 128,
-            "minItems": 0
+            "$ref": "#/$defs/bindings"
           }
         },
         "required": [
@@ -297,6 +232,26 @@
       },
       "maxItems": 64,
       "minItems": 0
+    },
+    "interface": {
+      "type": "object",
+      "properties": {
+        "inputs": {
+          "$ref": "#/$defs/bindings"
+        },
+        "parameters": {
+          "$ref": "#/$defs/bindings"
+        },
+        "outputs": {
+          "$ref": "#/$defs/bindings"
+        }
+      },
+      "required": [
+        "inputs",
+        "parameters",
+        "outputs"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

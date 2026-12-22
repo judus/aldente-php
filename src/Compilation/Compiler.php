@@ -21,7 +21,8 @@ use Werft\Graph\Validation\TextLength;
  * @phpstan-type Block object{id:string,type:string,values:stdClass}
  * @phpstan-type Scene object{nodes:list<Block>,cables:list<object{from:Endpoint,to:Endpoint}>}&stdClass
  * @phpstan-type Definition object{id:string,name:string,graph:Scene,inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>,publication?:object{family:string,version:int}}&stdClass
- * @phpstan-type Workflow object{root:Scene,definitions:list<Definition>}&stdClass
+ * @phpstan-type Contract object{inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>}&stdClass
+ * @phpstan-type Workflow object{root:Scene,definitions:list<Definition>,interface?:Contract}&stdClass
  * @phpstan-type Ports array<string,array<string,Slot>>
  */
 final class Compiler
@@ -63,9 +64,8 @@ final class Compiler
 
     /** Check even unplaced definitions. Drafts may have unplugged sockets.
      * @phpstan-assert Workflow $doc
-     *
-     * @return array<string,Step> */
-    public function compile(mixed $doc): array
+     */
+    public function compile(mixed $doc): Plan
     {
         $this->validate($doc);
         $this->definitions = $this->reached = [];
@@ -75,7 +75,7 @@ final class Compiler
             }
             $this->definitions[$d->id] = $d;
         }
-        $this->start($doc->root);
+        $ports = $this->start($doc->root, $doc->interface ?? null);
         $root = $this->steps;
         foreach ($this->definitions as $d) {
             if (! isset($this->reached[$d->id])) {
@@ -83,16 +83,18 @@ final class Compiler
             }
         }
 
-        return $root;
+        return new Plan($root, $ports);
     }
 
     /** @param Scene $graph
-     * @param Definition|null $owner */
-    private function start(stdClass $graph, ?stdClass $owner = null): void
+     * @param Definition|Contract|null $owner
+     * @return Ports */
+    private function start(stdClass $graph, ?stdClass $owner = null): array
     {
         $this->steps = [];
         $this->count = 0;
-        $this->expand($graph, '', [], $owner);
+
+        return $this->expand($graph, '', [], $owner);
     }
 
     /** @return Ports */
@@ -110,14 +112,14 @@ final class Compiler
     }
 
     /** @param Scene $graph
-     * @param Definition|null $owner
+     * @param (Definition|Contract)|null $owner
      * @param array<string,true> $stack
      * @return Ports */
     private function expand(stdClass $graph, string $prefix, array $stack, ?stdClass $owner = null): array
     {
         $children = [];
         $edges = [];
-        if ($owner) {
+        if ($owner && is_string($owner->id ?? null)) {
             if (isset($stack[$owner->id])) {
                 throw new InvalidGraph('Recursive composition');
             }

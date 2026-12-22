@@ -119,7 +119,7 @@ final class SchemaTest extends TestCase
             $cables[] = $this->wire('a', 'b', 'age', 'age');
         }
 
-        return $this->doc([$this->block('a', 'people_v1'), $this->block('b', 'inspect_v1', $values + ['mode' => 'two', 'factor' => 0.3])], $cables);
+        return $this->doc([$this->block('a', 'people_v1'), $this->block('b', 'inspect_v1', $values + ['mode' => 'two', 'factor' => 0.3])], $cables, outputs: [$this->binding('name', 'a', 'name'), $this->binding('label', 'b', 'label')]);
     }
 
     /** @param class-string<NodeInterface> $source */
@@ -135,13 +135,13 @@ final class SchemaTest extends TestCase
         $doc = $this->example();
         $run = $this->runner();
         $values = array_column($run->run($doc), 'value', 'id');
-        self::assertSame(['a/name' => 'Max', 'b/label' => 'b wired two 3.6'], $values);
+        self::assertSame(['name' => 'Max', 'label' => 'b wired two 3.6'], $values);
         self::assertSame(People::$created, InspectorNode::$received);
         self::assertSame(1, People::$calls);
         self::assertSame(0, People::$previews);
         $doc = $this->example(['factor' => 1], wireAge: false);
-        self::assertSame('b local two 4', array_column($run->run($doc), 'value', 'id')['b/label']);
-        $doc = $this->doc([$this->block('a', 'people_v1')]);
+        self::assertSame('b local two 4', array_column($run->run($doc), 'value', 'id')['label']);
+        $doc = $this->doc([$this->block('a', 'people_v1')], outputs: [$this->binding('user', 'a', 'person')]);
         self::assertSame('Reviewed preview', $run->run($doc)[0]['value']);
         self::assertSame(1, People::$previews);
     }
@@ -154,9 +154,9 @@ final class SchemaTest extends TestCase
         $doc = $this->doc(
             [$this->block('a', 'nested'), $this->block('b', 'inspect_v1', ['mode' => 'two', 'factor' => 0.3])],
             [$this->wire('a', 'b', 'user', 'result'), $this->wire('a', 'b', 'age', 'years')],
-            [$definition],
+            [$definition], [$this->binding('label', 'b', 'label')],
         );
-        self::assertSame(['a/source/name' => 'Max', 'b/label' => 'b wired two 3.6'], array_column($this->runner()->run($doc), 'value', 'id'));
+        self::assertSame(['label' => 'b wired two 3.6'], array_column($this->runner()->run($doc), 'value', 'id'));
     }
 
     public function test_schema_derives_defaults_and_layout(): void

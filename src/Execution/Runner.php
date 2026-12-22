@@ -6,10 +6,9 @@ namespace Werft\Graph\Execution;
 
 use Closure;
 use Werft\Graph\Compilation\Compiler;
-use Werft\Graph\Compilation\Step;
+use Werft\Graph\Compilation\Plan;
 use Werft\Graph\Exceptions\InvalidNodeOutput;
 use Werft\Graph\Exceptions\InvalidRegistration;
-use Werft\Graph\Exceptions\MissingInput;
 use Werft\Graph\Exceptions\OutputLimitExceeded;
 use Werft\Graph\NodeInterface;
 use Werft\Graph\Validation\Signal;
@@ -19,60 +18,51 @@ final readonly class Runner
     /** @param Closure(class-string<NodeInterface>):NodeInterface $resolve */
     public function __construct(private Compiler $compiler, private Closure $resolve) {}
 
-    /** @return list<array{id:string,title:string,value:string|int|bool|float}> */
-    public function run(mixed $doc): array
+    /**
+     * @param  array<array-key,mixed>  $inputs
+     * @param  Closure(Frame):void|null  $observe
+     * @return list<array{id:string,title:string,value:string|int|bool|float}>
+     */
+    public function run(mixed $doc, array $inputs = [], ?Closure $observe = null): array
     {
-        $steps = $this->compiler->compile($doc);
-        $used = [];
-        foreach ($steps as $id => $step) {
-            foreach ($step->operation->schema->inputs as $port => $_) {
-                $source = $step->sources[$port] ?? null;
-                if ($source) {
-                    $used[$source->id][$source->key] = true;
-                } elseif (! isset($step->values[$port])) {
-                    throw new MissingInput((string) $id, $port);
-                }
-            }
-        }
-
-        $results = $cache = [];
+        $plan = $this->compiler->compile($doc);
+        $values = $plan->bind($inputs);
+        $cache = [];
         $remaining = 4194304;
-        foreach ($steps as $id => $step) {
-            $outputs = $this->evaluate((string) $id, $steps, $cache, $remaining);
-            $schema = $step->operation->schema;
-            foreach ($schema->outputs as $key => $port) {
-                if (isset($used[$id][$key])) {
-                    continue;
-                }
-                $value = $port->present($outputs[$key], (string) $id);
-                if (is_string($value) && $value !== $outputs[$key] && ($remaining -= strlen($value)) < 0) {
-                    throw new OutputLimitExceeded((string) $id, $key);
-                }
-                $results[] = ['id' => $id.'/'.$key, 'title' => $schema->name.' · '.$port->label, 'value' => $value];
+        foreach ($plan->steps as $id => $_) {
+            $cache[$id] = $this->evaluate((string) $id, $plan, $values, $cache, $remaining, $observe);
+        }
+        $results = [];
+        foreach ($plan->outputs as $name => $slot) {
+            $port = $plan->steps[$slot->id]->operation->schema->outputs[$slot->key];
+            $value = $port->present($cache[$slot->id][$slot->key], $slot->id);
+            if (is_string($value) && $value !== $cache[$slot->id][$slot->key] && ($remaining -= strlen($value)) < 0) {
+                throw new OutputLimitExceeded($slot->id, $slot->key);
             }
+            $results[] = ['id' => $name, 'title' => $name, 'value' => $value];
         }
 
         return $results;
     }
 
     /**
-     * @param  array<string,Step>  $steps
+     * @param  array<string,array<string,string|int|float|bool|object>>  $bound
      * @param  array<string,array<string,string|int|float|bool|object>>  $cache
+     * @param  Closure(Frame):void|null  $observe
      * @return array<string,string|int|float|bool|object>
      */
-    private function evaluate(string $id, array $steps, array &$cache, int &$remaining): array
+    private function evaluate(string $id, Plan $plan, array $bound, array $cache, int &$remaining, ?Closure $observe): array
     {
-        if (isset($cache[$id])) {
-            return $cache[$id];
-        }
-        $step = $steps[$id];
+        $step = $plan->steps[$id];
         $schema = $step->operation->schema;
-        $values = $step->values;
+        $values = $bound[$id];
         foreach ($step->sources as $key => $source) {
-            $value = $this->evaluate($source->id, $steps, $cache, $remaining)[$source->key];
+            $value = $cache[$source->id][$source->key];
             $values[$key] = isset($schema->controls[$key]) ? $schema->controls[$key]->read($value, $id) : $value;
         }
-
+        if ($observe) {
+            $observe(new Frame($id, $step, $values));
+        }
         $class = $step->operation->class;
         $node = ($this->resolve)($class);
         if (! $node instanceof $class) {
@@ -92,6 +82,10 @@ final readonly class Runner
             }
         }
 
-        return $cache[$id] = $outputs;
+        if ($observe) {
+            $observe(new Frame($id, $step, $values, $outputs));
+        }
+
+        return $outputs;
     }
 }

@@ -19,10 +19,11 @@ trait WorkflowFixtures
      * @param  list<object>  $nodes
      * @param  list<object>  $cables
      * @param  list<object>  $definitions
+     * @param  list<object>  $outputs
      */
-    private function doc(array $nodes, array $cables = [], array $definitions = []): object
+    private function doc(array $nodes, array $cables = [], array $definitions = [], array $outputs = []): stdClass
     {
-        return (object) ['format' => 1, 'root' => (object) compact('nodes', 'cables'), 'definitions' => $definitions];
+        return (object) ['format' => 1, 'root' => (object) compact('nodes', 'cables'), 'definitions' => $definitions, 'interface' => (object) ['inputs' => [], 'parameters' => [], 'outputs' => $outputs]];
     }
 
     private function binding(string $id, string $node, string $port): object
