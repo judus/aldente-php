@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Gate;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use Werft\Graph\Catalog\Operation;
+use Werft\Graph\Catalog\Registry;
+use Werft\Graph\Exceptions\InvalidRegistration;
 use Werft\Laravel\WerftServiceProvider;
 
 #[RunTestsInSeparateProcesses]
@@ -46,7 +47,7 @@ NODE;
         parent::setUp();
         $this->dir = sys_get_temp_dir().'/werft-nodes-'.bin2hex(random_bytes(12));
         config(['werft.source_directory' => $this->dir, 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);
-        Gate::define('werft.editSource', fn ($user) => $user->id === 1);
+        Gate::define('werft.editSource', fn (GenericUser $user) => $user->getAuthIdentifier() === 1);
         $this->actingAs(new GenericUser(['id' => 1]));
     }
 
@@ -62,6 +63,18 @@ NODE;
         $this->getJson(self::URL)->assertForbidden();
         $this->putJson(self::URL, ['revision' => null, 'source' => self::CODE])->assertForbidden();
         self::assertDirectoryDoesNotExist($this->dir);
+    }
+
+    public function test_invalid_host_registration_is_not_reported_as_bad_source(): void
+    {
+        config(['werft.nodes' => [stdClass::class]]);
+        $this->withoutExceptionHandling();
+        $this->expectException(InvalidRegistration::class);
+        try {
+            $this->putJson(self::URL, ['revision' => null, 'source' => self::CODE]);
+        } finally {
+            self::assertFileDoesNotExist($this->dir.'/MyText.php');
+        }
     }
 
     public function test_source_revisions_and_diagnostics_preserve_the_file(): void
@@ -92,7 +105,8 @@ NODE;
         $catalog = $this->getJson('/werft/catalog')->assertJsonPath('my_text_v1.source', 'MyText');
         self::assertTrue(class_exists('Werft\Nodes\MyText', false));
         $this->postJson('/werft/runs', ['format' => 1, 'definitions' => [], 'root' => ['nodes' => [['type' => 'my_text_v1', 'id' => 'a', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) []]], 'cables' => []]])->assertOk()->assertJsonPath('0.value', 'HELLO');
-        $native = Operation::describe('Werft\Nodes\MyText');
+        $native = app(Registry::class)->get('my_text_v1') ?? self::fail('Missing saved node');
+        self::assertSame('Werft\Nodes\MyText', $native->class);
         self::assertSame($native->schema->spec() + ['source' => 'MyText'], $catalog->json('my_text_v1'));
     }
 }

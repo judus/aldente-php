@@ -9,8 +9,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Werft\Graph\Catalog\Registry;
+use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Graph\Exceptions\OutputLimitExceeded;
 use Werft\Graph\Execution\Runner;
-use Werft\Graph\Validation\InvalidGraph;
+use Werft\Laravel\Exceptions\StudioConfigurationException;
 use Werft\Laravel\Source\SourceStore;
 
 final class StudioController
@@ -21,9 +23,21 @@ final class StudioController
     {
         $manifest = self::DIST.'.vite/manifest.json';
         if (! is_file($manifest)) {
-            throw new \RuntimeException('Build Werft Studio assets before serving the editor.');
+            throw new StudioConfigurationException('Build Werft Studio assets before serving the editor.');
         }
-        $entry = json_decode(file_get_contents($manifest), true, 32, JSON_THROW_ON_ERROR)['index.html'];
+        $json = file_get_contents($manifest);
+        if ($json === false) {
+            throw new StudioConfigurationException('Cannot read Studio asset manifest');
+        }
+        try {
+            $assets = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new StudioConfigurationException('Invalid Studio asset manifest', previous: $error);
+        }
+        $entry = is_array($assets) ? ($assets['index.html'] ?? null) : null;
+        if (! is_array($entry) || ! is_string($entry['file'] ?? null) || ! is_array($entry['css'] ?? null) || ! array_is_list($entry['css']) || array_filter($entry['css'], 'is_string') !== $entry['css']) {
+            throw new StudioConfigurationException('Expected a Studio entry script and styles');
+        }
 
         return view('werft::studio', ['entry' => $entry, 'editor' => $sources->canEdit()]);
     }
@@ -40,11 +54,8 @@ final class StudioController
     {
         $catalog = $registry->catalog();
         if ($sources->canEdit()) {
-            foreach ($catalog as $type => $spec) {
-                $name = $sources->sourceName($registry->get($type)->class);
-                if ($name !== null) {
-                    $catalog[$type]['source'] = $name;
-                }
+            foreach ($sources->sourceNames() as $type => $name) {
+                $catalog[$type]['source'] = $name;
             }
         }
 
@@ -62,7 +73,7 @@ final class StudioController
         }
         try {
             return response()->json($runner->run($doc));
-        } catch (InvalidGraph $error) {
+        } catch (InvalidGraph|OutputLimitExceeded $error) {
             return response()->json(['message' => $error->getMessage()], 422);
         }
     }

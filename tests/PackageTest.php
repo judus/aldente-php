@@ -2,10 +2,15 @@
 
 declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase;
 use Werft\Graph;
+use Werft\Laravel\Exceptions\WorkspaceStorageException;
+use Werft\Laravel\Source\SourceStore;
 use Werft\Laravel\WerftServiceProvider;
 
 final class Greeting implements Graph\NodeInterface
@@ -22,6 +27,20 @@ final class Greeting implements Graph\NodeInterface
         return ['result' => $this->time->format('Y').': '.$context->getString('name')];
     }
 }
+
+final class BadGreeting implements Graph\NodeInterface
+{
+    public static function getSchema(): Graph\NodeSchema
+    {
+        return Greeting::getSchema();
+    }
+
+    public function execute(Graph\ExecutionContextInterface $context): array
+    {
+        return ['result' => 42];
+    }
+}
+
 final class PackageTest extends TestCase
 {
     protected function getPackageProviders($app): array
@@ -31,17 +50,18 @@ final class PackageTest extends TestCase
 
     protected function defineEnvironment($app): void
     {
-        $app['config']->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
-        $app['config']->set('database.default', 'testing');
-        $app['config']->set('werft.prefix', 'internal/flows');
-        $app['config']->set('werft.nodes', [Greeting::class]);
+        $config = $app->make(Repository::class);
+        $config->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
+        $config->set('database.default', 'testing');
+        $config->set('werft.prefix', 'internal/flows');
+        $config->set('werft.nodes', [Greeting::class]);
         $app->instance(DateTimeImmutable::class, new DateTimeImmutable('2026-01-01'));
     }
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->artisan('migrate')->assertSuccessful();
+        self::assertSame(0, Artisan::call('migrate'));
     }
 
     private function asUser(int $id): void
@@ -49,11 +69,13 @@ final class PackageTest extends TestCase
         $this->actingAs(new GenericUser(['id' => $id]));
     }
 
-    private function graph(): array
+    /** @return array{format:int,definitions:list<array<string,mixed>>,root:array{nodes:list<array<string,mixed>>,cables:list<array<string,mixed>>}} */
+    private function graph(string $type = 'greeting_v1'): array
     {
-        return ['format' => 1, 'definitions' => [], 'root' => ['nodes' => [['type' => 'greeting_v1', 'id' => 'a', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) ['name' => '  Werft  ']]], 'cables' => []]];
+        return ['format' => 1, 'definitions' => [], 'root' => ['nodes' => [['type' => $type, 'id' => 'a', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) ['name' => '  Werft  ']]], 'cables' => []]];
     }
 
+    /** @return array{files:list<array<string,mixed>>,releases:list<array<string,mixed>>,open:list<string>,active:string} */
     private function space(): array
     {
         $id = (string) Str::uuid();
@@ -72,17 +94,38 @@ final class PackageTest extends TestCase
         $this->getJson('/werft/catalog')->assertNotFound();
     }
 
+    public function test_missing_connection_identifies_the_input_in_studio(): void
+    {
+        config(['werft.nodes' => [Graph\Nodes\ChangeCase::class]]);
+        $this->asUser(1);
+        $doc = $this->graph('case_v1');
+        $doc['root']['nodes'][0]['values'] = (object) [];
+        $this->postJson('/internal/flows/runs', $doc)
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Connect a / text before running.');
+    }
+
+    public function test_invalid_node_output_reaches_the_host_exception_handler(): void
+    {
+        config(['werft.nodes' => [BadGreeting::class]]);
+        $this->asUser(1);
+        $this->withoutExceptionHandling();
+        $this->expectException(Graph\Exceptions\InvalidNodeOutput::class);
+        $this->postJson('/internal/flows/runs', $this->graph());
+    }
+
     public function test_artisan_node_runs_with_a_handwritten_node_after_registration(): void
     {
         $this->asUser(1);
         $root = sys_get_temp_dir().'/werft-generator-'.Str::uuid();
+        self::assertNotNull($this->app);
         $namespace = $this->app->getNamespace();
         $this->app->useAppPath($root);
         try {
-            $this->artisan('make:werft-node', ['name' => 'Messages/RelayMessage'])->assertSuccessful();
+            self::assertSame(0, Artisan::call('make:werft-node', ['name' => 'Messages/RelayMessage']));
             $class = $namespace.'Werft\\Nodes\\Messages\\RelayMessage';
             require $root.'/Werft/Nodes/Messages/RelayMessage.php';
-            self::assertNull((new Graph\Catalog\Registry(config('werft.nodes')))->get('relay_message_v1'));
+            self::assertNull($this->app->make(SourceStore::class)->registry()->get('relay_message_v1'));
             config(['werft.nodes' => [Greeting::class, $class]]);
             $this->getJson('/internal/flows/catalog')->assertOk()
                 ->assertJsonPath('relay_message_v1.title', 'Relay Message')
@@ -113,11 +156,23 @@ final class PackageTest extends TestCase
         $this->asUser(1);
         $headers = ['X-Werft-Revision' => $revision];
         $bad = $data;
-        $bad['files'][0]['saved']['root']['nodes'][0]['type'] = 'unregistered_v1';
+        $bad['files'][0]['saved'] = $this->graph('unregistered_v1');
         $this->putJson($path, $bad, $headers)->assertStatus(422);
         $this->getJson($path)->assertJsonPath('revision', $revision)->assertJsonPath('workspace.files.0.saved.root.nodes.0.values.name', '  Werft  ');
         $this->putJson($path, $data, $headers)->assertOk();
         $this->putJson($path, $data, $headers)->assertConflict();
+    }
+
+    public function test_corrupt_persisted_workspace_is_not_an_invalid_client_request(): void
+    {
+        $this->asUser(1);
+        $path = '/internal/flows/workspace';
+        $workspace = $this->space();
+        $revision = $this->putJson($path, $workspace)->assertOk()->json('revision');
+        DB::table('werft_workspaces')->where('revision', $revision)->update(['payload' => '{}']);
+        $this->withoutExceptionHandling();
+        $this->expectException(WorkspaceStorageException::class);
+        $this->putJson($path, $workspace, ['X-Werft-Revision' => $revision]);
     }
 
     public function test_library_is_append_only(): void

@@ -9,16 +9,17 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Werft\Graph\Validation\InvalidGraph;
+use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Laravel\Exceptions\InvalidWorkspace;
 use Werft\Laravel\Workspace\WorkspaceValidator;
 
 final class WorkspaceController
 {
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, WorkspaceValidator $validator): JsonResponse
     {
         $row = DB::table('werft_workspaces')->where('owner', $request->attributes->get('werft.owner'))->first();
 
-        return response()->json(['revision' => $row?->revision, 'workspace' => $row ? json_decode($row->payload, false, 64, JSON_THROW_ON_ERROR) : null]);
+        return response()->json(['revision' => $row?->revision, 'workspace' => $row ? $validator->stored($row->payload) : null]);
     }
 
     public function save(Request $request, WorkspaceValidator $validator): JsonResponse
@@ -30,11 +31,11 @@ final class WorkspaceController
         $existing = DB::table('werft_workspaces')->where('owner', $owner)->first();
         $base = $request->header('X-Werft-Revision');
         abort_if($base !== $existing?->revision, 409);
+        $previous = $existing ? $validator->stored($existing->payload) : null;
         try {
             $payload = json_decode($json, false, 64, JSON_THROW_ON_ERROR);
-            $previous = $existing ? json_decode($existing->payload, false, 64, JSON_THROW_ON_ERROR) : null;
             $validator->check($payload, $previous);
-        } catch (\JsonException|InvalidGraph $error) {
+        } catch (\JsonException|InvalidGraph|InvalidWorkspace $error) {
             return response()->json(['message' => $error->getMessage()], 422);
         }
         $revision = (string) Str::uuid();

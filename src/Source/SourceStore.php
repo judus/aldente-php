@@ -6,9 +6,11 @@ namespace Werft\Laravel\Source;
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
-use LogicException;
-use Werft\Graph\Catalog\Operation;
 use Werft\Graph\Catalog\Registry;
+use Werft\Laravel\Exceptions\InvalidSource;
+use Werft\Laravel\Exceptions\SourceConflict;
+use Werft\Laravel\Exceptions\SourceStorageException;
+use Werft\Laravel\Exceptions\StudioConfigurationException;
 
 final class SourceStore
 {
@@ -24,7 +26,18 @@ final class SourceStore
 
     public function registry(): Registry
     {
-        $registry = new Registry(config('werft.nodes'));
+        $configured = config('werft.nodes');
+        if (! is_array($configured) || ! array_is_list($configured)) {
+            throw new StudioConfigurationException('werft.nodes must be a list of node classes');
+        }
+        $classes = [];
+        foreach ($configured as $class) {
+            if (! is_string($class) || ! class_exists($class)) {
+                throw new StudioConfigurationException('werft.nodes contains an unknown class');
+            }
+            $classes[] = $class;
+        }
+        $registry = new Registry($classes);
         $this->files = [];
         if ($this->directory === null || ! is_dir($this->directory)) {
             return $registry;
@@ -34,26 +47,25 @@ final class SourceStore
                 continue;
             }
             $file = $this->read($path->getBasename('.php'));
-            $class = $file->declaration();
-            require_once $this->path($file->name);
-            $op = Operation::describe($class);
+            $op = NodeSource::load($this->path($file->name), $file->declaration());
             $registry->register($op);
-            $this->files[$op->class] = $file;
+            $this->files[$op->schema->type] = $file;
         }
 
         return $registry;
     }
 
-    public function sourceName(string $class): ?string
+    /** @return array<string,string> */
+    public function sourceNames(): array
     {
-        return $this->files[$class]->name ?? null;
+        return array_map(fn (NodeSource $file) => $file->name, $this->files);
     }
 
     private function root(): string
     {
         $path = $this->directory;
         if (! $path || is_link($path) || realpath($path) !== $path || str_starts_with($path.'/', public_path().'/')) {
-            throw new LogicException('Configure an absolute, private Werft source directory outside public/.');
+            throw new StudioConfigurationException('Configure an absolute, private Werft source directory outside public/.');
         }
 
         return $path;
@@ -92,30 +104,35 @@ final class SourceStore
         File::ensureDirectoryExists($this->directory, 0750);
         $path = $this->path($file->name);
         $lock = fopen($this->root().'/.werft.lock', 'c');
-        if (! $lock || ! flock($lock, LOCK_EX)) {
-            throw new \RuntimeException('Cannot lock source directory');
+        if ($lock === false) {
+            throw new SourceStorageException('Cannot open source lock');
         }
         try {
+            if (! flock($lock, LOCK_EX)) {
+                throw new SourceStorageException('Cannot lock source directory');
+            }
             clearstatcache();
             $previous = is_file($path) ? $this->read($file->name) : null;
             if ($previous && $revision === null) {
-                abort(409, 'A node with this class name already exists. Choose another name.');
+                throw new SourceConflict('A node with this class name already exists. Choose another name.');
             }
-            abort_if($previous?->revision() !== $revision, 409, 'The file changed on disk. Reload it before saving.');
+            if ($previous?->revision() !== $revision) {
+                throw new SourceConflict('The file changed on disk. Reload it before saving.');
+            }
             $candidate = $file->inspect();
             $registry = $this->registry();
             $existing = $registry->get($candidate['type']);
             if ($previous && $existing?->class !== $previous->declaration()) {
-                throw new LogicException('Keep the node ID and version when editing a file.');
+                throw new InvalidSource('Keep the node ID and version when editing a file.');
             }
             if (! $previous) {
                 foreach ($this->files as $other) {
                     if (strcasecmp($other->name, $file->name) === 0) {
-                        abort(409, 'This class name already exists.');
+                        throw new SourceConflict('This class name already exists.');
                     }
                 }
                 if ($existing) {
-                    throw new LogicException('Duplicate node ID.');
+                    throw new InvalidSource('Duplicate node ID.');
                 }
             }
             File::replace($path, $file->source, 0640);

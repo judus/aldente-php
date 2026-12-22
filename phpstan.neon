@@ -1,4 +1,9 @@
 parameters:
-    level: 6
+    level: max
     paths:
         - src
+        - tests
+        - resources/inspect.php
+        - config
+        - database/migrations
+        - routes

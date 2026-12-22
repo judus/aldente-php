@@ -8,7 +8,7 @@ Run `composer bundle` in the sibling standalone project to build both packages. 
 
 ```sh
 composer config repositories.werft artifact /absolute/path/to/standalone/dist
-composer require werft/graph-laravel:^0.5
+composer require werft/graph-laravel:^0.6
 php artisan werft:install
 ```
 
@@ -52,3 +52,11 @@ Treat edit access as permission to deploy PHP code on the server. Node execution
 The editor manages one UTF-8 file per final class in the Werft\Nodes namespace. Use strict types and implement NodeInterface. Methods and promoted constructor dependencies are allowed. A file can contain up to 64 KiB. The editor checks the declaration and runs getSchema() against the Composer autoloader in a fresh PHP CLI process before replacing the file. Inspection has a five-second timeout and 128 MiB PHP memory limit. This process runs trusted PHP with host permissions. It does not boot Laravel. Keep schema code deterministic and independent of requests, application services and file location. The catalog also loads node classes and calls getSchema() in the host process. Constructors and execute() run only during workflow execution. Editing a file retains its type ID.
 
 GET /sources/{ClassName} returns the source and its revision. PUT accepts source and revision (null to create). Only the editor gate permits these operations. Conflicts return 409, syntax and signature errors return 422. Source files are project-wide. Commit them to your project's version control separately from workflows.
+
+## Error handling
+
+The adapter defines `Werft\Laravel\Exceptions\StudioException` as the common interface for its exceptions. Runtime exceptions belong to `Werft\Graph\Exceptions`.
+
+Studio receives HTTP 422 for invalid workflows, exceeded output limits, `InvalidWorkspace` and `InvalidSource`. Syntax errors include a `line` when available. `SourceConflict` and stale workspace revisions produce HTTP 409.
+
+Node contract violations such as `InvalidNodeOutput`, host configuration errors, storage failures and corrupt stored workspaces reach Laravel's exception handler. Keep debug output disabled in production. `composer check` runs PHPStan at `max` across the adapter, its entry points and the PHPUnit suites.

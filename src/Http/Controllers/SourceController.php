@@ -6,7 +6,8 @@ namespace Werft\Laravel\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use PhpParser\Error;
+use Werft\Laravel\Exceptions\InvalidSource;
+use Werft\Laravel\Exceptions\SourceConflict;
 use Werft\Laravel\Source\NodeSource;
 use Werft\Laravel\Source\SourceStore;
 
@@ -35,15 +36,22 @@ final readonly class SourceController
             // Keep line endings, whitespace and empty strings out of Laravel's input normalization.
             $data = json_decode($request->getContent(), false, 8, JSON_THROW_ON_ERROR);
             if (! is_object($data) || count((array) $data) !== 2 || ! is_string($data->source ?? null) || ! property_exists($data, 'revision') || ($data->revision !== null && (! is_string($data->revision) || ! preg_match('/^[a-f0-9]{64}$/D', $data->revision)))) {
-                throw new \LogicException('Expected source and revision.');
+                throw new InvalidSource('Expected source and revision.');
             }
             $file = new NodeSource($name, $data->source);
             $operation = $this->sources->save($file, $data->revision);
 
             return response()->json($file->document() + $operation, $data->revision === null ? 201 : 200);
-        } catch (Error $error) {
-            return response()->json(['message' => $error->getRawMessage(), 'line' => $error->getStartLine()], 422);
-        } catch (\JsonException|\LogicException $error) {
+        } catch (SourceConflict $error) {
+            return response()->json(['message' => $error->getMessage()], 409);
+        } catch (InvalidSource $error) {
+            $details = ['message' => $error->getMessage()];
+            if ($error->sourceLine !== null) {
+                $details['line'] = $error->sourceLine;
+            }
+
+            return response()->json($details, 422);
+        } catch (\JsonException $error) {
             return response()->json(['message' => $error->getMessage()], 422);
         }
     }
