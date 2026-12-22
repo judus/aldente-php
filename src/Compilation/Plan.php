@@ -34,8 +34,8 @@ final readonly class Plan
         foreach ($steps as $id => $_) {
             self::schedule((string) $id, $steps, $ordered);
         }
-        foreach ($ordered as $step) {
-            $step->resolve($ordered);
+        foreach ($ordered as $id => $step) {
+            $step->resolve((string) $id, $ordered);
         }
         foreach ($ports as $side => $bindings) {
             foreach ($bindings as $name => $slot) {

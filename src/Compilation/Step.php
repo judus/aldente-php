@@ -69,7 +69,7 @@ final class Step
     /** Resolve in dependency order, after composition ports have been expanded.
      * @param  array<string,Step>  $steps
      */
-    public function resolve(array $steps): void
+    public function resolve(string $id, array $steps): void
     {
         $common = null;
         $generic = false;
@@ -91,7 +91,7 @@ final class Step
                     throw new InvalidGraph('No common input type');
                 }
             } elseif (! in_array($input->type, $targets, true)) {
-                throw new InvalidGraph('Incompatible input '.$key);
+                throw new G\Exceptions\IncompatibleSocket($source->id.'.'.$source->key, $id.'.'.$key, $signal, $input->type);
             }
         }
         if ($this->asType !== null) {

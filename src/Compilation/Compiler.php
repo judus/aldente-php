@@ -46,7 +46,7 @@ final class Compiler
     }
 
     /** @phpstan-assert Workflow $doc */
-    private function validate(mixed $doc): void
+    public function validate(mixed $doc): void
     {
         try {
             $json = json_encode($doc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
