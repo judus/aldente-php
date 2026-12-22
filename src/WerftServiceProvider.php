@@ -14,8 +14,13 @@ final class WerftServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/werft.php', 'werft');
-        $this->app->singleton(Registry::class, fn () => new Registry(config('werft.nodes')));
-        $this->app->bind(Runner::class, fn ($app) => new Runner($app->make(Compiler::class), fn (string $class) => $app->make($class)));
+        $this->app->scoped(SourceStore::class, fn () => new SourceStore(config('werft.source_directory')));
+        $this->app->scoped(Registry::class, fn ($app) => $app->make(SourceStore::class)->registry());
+        $this->app->bind(Runner::class, fn ($app) => new Runner($app->make(Compiler::class), function (string $class) use ($app) {
+            $app->make(SourceStore::class)->load($class);
+
+            return $app->make($class);
+        }));
     }
 
     public function boot(): void

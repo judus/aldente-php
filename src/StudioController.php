@@ -16,7 +16,7 @@ final class StudioController
 {
     private const DIST = __DIR__.'/../resources/studio/';
 
-    public function index(): View
+    public function index(SourceStore $sources): View
     {
         $manifest = self::DIST.'.vite/manifest.json';
         if (! is_file($manifest)) {
@@ -24,7 +24,7 @@ final class StudioController
         }
         $entry = json_decode(file_get_contents($manifest), true, 32, JSON_THROW_ON_ERROR)['index.html'];
 
-        return view('werft::studio', ['entry' => $entry]);
+        return view('werft::studio', ['entry' => $entry, 'editor' => $sources->canEdit()]);
     }
 
     public function asset(string $file): BinaryFileResponse
@@ -35,9 +35,19 @@ final class StudioController
         return response()->file($path, ['Content-Type' => str_ends_with($file, '.js') ? 'text/javascript' : 'text/css', 'Cache-Control' => 'public, max-age=31536000, immutable']);
     }
 
-    public function catalog(Registry $registry): JsonResponse
+    public function catalog(Registry $registry, SourceStore $sources): JsonResponse
     {
-        return response()->json((object) $registry->catalog());
+        $catalog = $registry->catalog();
+        if ($sources->canEdit()) {
+            foreach ($catalog as $type => $spec) {
+                $name = $sources->sourceName($registry->get($type)->class);
+                if ($name !== null) {
+                    $catalog[$type]['source'] = $name;
+                }
+            }
+        }
+
+        return response()->json((object) $catalog);
     }
 
     public function run(Request $request, Runner $runner): JsonResponse
