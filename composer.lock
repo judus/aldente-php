@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "751504effdd16f75dfc78f0a7d11c8c3",
+    "content-hash": "d7097062843c3da0ac5d116acb13d5b4",
     "packages": [
         {
             "name": "brick/math",
@@ -2334,6 +2334,63 @@
                 "source": "https://github.com/nette/utils/tree/v4.1.6"
             },
             "time": "2026-10-20T17:07:56+00:00"
+        },
+        {
+            "name": "nikic/php-parser",
+            "version": "v5.10.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/nikic/PHP-Parser.git",
+                "reference": "95d3450d7b8421795182fb4e310aa3c949423fa7"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/nikic/PHP-Parser/zipball/95d3450d7b8421795182fb4e310aa3c949423fa7",
+                "reference": "95d3450d7b8421795182fb4e310aa3c949423fa7",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-tokenizer": "*",
+                "php": ">=7.4"
+            },
+            "require-dev": {
+                "ircmaxell/php-yacc": "^0.0.7",
+                "phpunit/phpunit": "^9.0"
+            },
+            "bin": [
+                "bin/php-parse"
+            ],
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "5.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PhpParser\\": "lib/PhpParser"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause"
+            ],
+            "authors": [
+                {
+                    "name": "Nikita Popov"
+                }
+            ],
+            "description": "A PHP parser written in PHP",
+            "keywords": [
+                "parser",
+                "php"
+            ],
+            "support": {
+                "issues": "https://github.com/nikic/PHP-Parser/issues",
+                "source": "https://github.com/nikic/PHP-Parser/tree/v5.10.0"
+            },
+            "time": "2026-11-28T17:47:43+00:00"
         },
         {
             "name": "nunomaduro/termwind",
@@ -6178,16 +6235,17 @@
         },
         {
             "name": "werft/graph-laravel",
-            "version": "0.1.1",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../graph-laravel",
-                "reference": "67c09fd49a87dc233046d1b44f9291453f1dc159"
+                "reference": "c702bdae08482d3467e97eeaff7ccf189bbb09c8"
             },
             "require": {
                 "laravel/framework": "^13.0",
+                "nikic/php-parser": "^5.6",
                 "php": "^8.3",
-                "werft/graph-php": "^0.1"
+                "werft/graph-php": "^0.2"
             },
             "require-dev": {
                 "laravel/pint": "^1.24",
@@ -6228,11 +6286,11 @@
         },
         {
             "name": "werft/graph-php",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../graph-php",
-                "reference": "27e2cc45888faf25a6031a6bfb3812b283d033d8"
+                "reference": "9430f06fd59e86928df63dd3e6477a3cc8bc809c"
             },
             "require": {
                 "ext-mbstring": "*",

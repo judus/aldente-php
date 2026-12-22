@@ -10,3 +10,5 @@
 !/storage/**/.gitignore
 
 /dist/
+
+/nodes/.werft.lock

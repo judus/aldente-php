@@ -19,9 +19,7 @@ final class AccountController
         if (User::query()->exists()) {
             return false;
         }
-        abort_unless(in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
-            && in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true)
-            && ! $request->headers->has('X-Forwarded-For') && ! $request->headers->has('Forwarded'), 403, 'Initialize Werft on loopback first.');
+        abort_unless(LocalAccess::allows($request), 403, 'Initialize Werft on loopback first.');
 
         return true;
     }

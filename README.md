@@ -26,3 +26,11 @@ Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-
 `composer check` runs formatting, static analysis, PHP runtime and Laravel package tests, graph editor and demo checks, and the standalone browser integration test. The browser test uses an isolated SQLite database and a generated account on port 8021. It also tests cached config and routes. Keep ports 3411, 3412 and 8011 free for the existing editor and demo checks.
 
 `composer bundle` creates both Composer archives in dist/ for private installation into another Laravel 13 application. It requires PHP ZipArchive. Run it in a clean checkout. No packages are uploaded. See graph-laravel/README.md for installation and API details.
+
+## PHP node editor
+
+For the first account using the local Artisan development server, open **Node library → New PHP node** or press Ctrl / Cmd K and choose **New PHP node**. Name the class, choose an editable text value or a text transform and open CodeMirror. Use **Save source** (Ctrl / Cmd S) and **Add to workflow**. Edit the file again using its library code button or right-click the node and choose **Edit PHP source**. The package's stock nodes and registered application classes are outside the editable directory.
+
+Files are stored under `standalone/nodes/`. Set WERFT_NODE_DIRECTORY to an absolute private directory to change it. A saved node is available across this installation. Source changes are independent of workflow undo and affect every run using that type ID. The editor checks for external changes before saving. Reload Studio to pick up changes made in an IDE.
+
+Only trusted code belongs here. Nodes execute with the application's permissions. First-owner source editing is enabled on the loopback PHP development server only. Do not expose that server through a reverse proxy.
