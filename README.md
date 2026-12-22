@@ -1,66 +1,94 @@
 # Werft Graph PHP
 
-The host registers trusted classes and resolves their constructors. Run `composer install` and `composer check`.
+The host explicitly registers trusted node classes and provides a resolver for their constructors. Install with `composer install` and run `composer check`.
 
-## Authoring a node
+## Write a node
+
+Declare the contract in `getSchema()`. Implement the behavior in `execute()`.
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-use Werft\Graph\{ExecutionContextInterface, Input, NodeInterface, NodeResult, NodeResultInterface, NodeSchema, NodeSchemaInterface, Output};
-use Werft\Graph\UI\{Dropdown, Group, Knob, Row, Slider};
+use Werft\Graph\ExecutionContextInterface;
+use Werft\Graph\NodeInterface;
+use Werft\Graph\NodeSchema;
+use Werft\Graph\Output;
+use Werft\Graph\UI\TextInput;
 
-final class RepeatText implements NodeInterface
+final class WordCount implements NodeInterface
 {
-    public static function getSchema(): NodeSchemaInterface
+    public static function getSchema(): NodeSchema
     {
         return NodeSchema::create(
-            id: 'repeat_text',
-            name: 'Repeat text',
-            category: 'Text',
-            inputs: [new Input('text', 'string')],
-            controls: [self::settings()],
-            outputs: [new Output('message', 'string'), new Output('length', 'int')],
-            version: 1,
+            id: 'word_count',
+            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],
+            outputs: [new Output('words', 'int'), new Output('characters', 'int')],
         );
     }
 
-    private static function settings(): Group
+    public function execute(ExecutionContextInterface $context): array
     {
-        return new Group('Settings', [
-            new Row([
-                new Slider('copies', min: 1, max: 10, step: 1, default: 2, connectable: true),
-                new Knob('spacing', min: 0, max: 5, step: 1, default: 1),
-            ]),
-            new Dropdown('mode', ['keep' => 'Original', 'upper' => 'Uppercase'], 'keep'),
-        ]);
-    }
+        $text = $context->getString('text');
 
-    public function execute(
-        string $text,
-        int $copies,
-        int $spacing,
-        string $mode,
-        ExecutionContextInterface $context,
-    ): NodeResultInterface {
-        $part = $mode === 'upper' ? mb_strtoupper($text) : $text;
-        $message = implode(str_repeat(' ', $spacing), array_fill(0, $copies, $part));
-
-        return NodeResult::create(['message' => $message, 'length' => mb_strlen($message)]);
+        return [
+            'words' => count(preg_split('/\s+/u', $text, flags: PREG_SPLIT_NO_EMPTY)),
+            'characters' => mb_strlen($text, 'UTF-8'),
+        ];
     }
 }
 ```
 
-Use a pure static schema. Shared factories in Composer-autoloaded classes can return the same immutable controls, rows or groups to many schemas. Groups accept `collapsed: true`. Other elements include TextInput, Toggle, NumberInput and Separator. Every field takes a name and optional label. Use stable dropdown keys mapped to display labels. Use consistent integers or floats for range endpoints, step and default. The step must divide the range. Text controls and option keys are limited to 120 UTF-16 units. A connectable field supplies its stored value until wired.
+The immutable schema derives **Word Count** from `word_count`. The category defaults to **Custom** and the version defaults to 1, giving the catalog key `word_count_v1`. Supply `name`, `category` or `version` when needed. Use stable snake_case IDs. Keep schema construction pure and independent of request state. Inject application services through the constructor.
 
-The catalog key combines the snake_case ID with the positive version, e.g. `repeat_text_v1`. NodeInterface declares getSchema. Each execute method has its own signature, checked at registration. Use required non-nullable named arguments matching every control and input. The optional injected parameter must be named `$context` and typed ExecutionContextInterface. Its nodeId() includes the expanded instance path. isConnected('copies') reports whether an input is wired. Return exactly the declared output names and types.
+## Read values
 
-Sockets take string, bool, int (JavaScript safe integer), finite float, or autoloadable PHP class/interface names. Use `new Output('person', Person::class)` and `new Input('user', UserInterface::class)` when Person implements UserInterface. Values travel natively within one synchronous run. Fanout shares object identity. Treat shared objects as immutable. Workflow JSON contains graph structure and scalar controls only. Terminal objects display their declared type. To expose a safe summary use `NodeResult::create(['person' => $person], previews: ['person' => $publicName])`.
+Inputs and controls share one namespace. For a required socket use `inputs: [new Input('text', 'string')]`. A control supplies its local value. Setting `connectable: true` also creates an optional socket that overrides that value while connected. All three cases use the same getter.
+
+| Declared type | Context call |
+| --- | --- |
+| string | `$context->getString('text')` |
+| int | `$context->getInt('copies')` |
+| float | `$context->getFloat('gain')` |
+| bool | `$context->getBool('uppercase')` |
+| PHP class or interface | `$context->getObject('user', UserInterface::class)` |
+
+Use `$context->isConnected('text')` when behavior depends on a cable. `$context->nodeId()` includes the expanded instance path. An unknown name or incompatible getter raises a LogicException when read. Values are never coerced by a getter.
+
+## Reuse controls
+
+Controls appear in declaration order. A shared factory can return immutable widgets, groups or rows. For example, add this method to a Composer-autoloaded class and use `controls: [Formatting::settings()]`.
+
+```php
+public static function settings(): Group
+{
+    return new Group('Format', [
+        new Dropdown('mode', ['keep' => 'Original', 'upper' => 'Uppercase'], 'keep'),
+        new Row([
+            new Slider('copies', min: 1, max: 10, step: 1, default: 2),
+            new Knob('spacing', min: 0, max: 5, step: 1, default: 1),
+        ]),
+    ], collapsed: true);
+}
+```
+
+Import these elements from `Werft\Graph\UI`. Other elements include Toggle, NumberInput and Separator. Every field accepts an optional label. Dropdown keys are the returned strings. Use consistent integers or floats for range endpoints, step and default. The step must divide the range. Text controls and option keys are limited to 120 UTF-16 units.
+
+## Return values and present objects
+
+Return exactly the names and types declared by the outputs. The runner validates the whole array before delivery. Sockets accept string, bool, JavaScript-safe int, finite float and autoloadable PHP classes or interfaces.
+
+A `Person` output can connect to `new Input('user', UserInterface::class)` when Person implements UserInterface. Fanout shares object identity during a synchronous run. Treat shared objects as immutable. Workflow JSON contains graph structure and scalar controls only.
+
+Terminal objects display their declared type by default. An optional presentation callback on the output may expose a safe UTF-8 string. It runs only for an unwired result. The connected value remains the original object.
+
+```php
+new Output('person', Person::class, preview: static fn (Person $person): string => $person->publicName())
+```
 
 ## Validation and execution
 
-Compiler validates format 1, composition bindings, cycles, assignability, control overrides and ranges. Drafts may have unplugged sockets. Runner checks all required connections before resolving handlers, checks every returned value and validates wired controls before invoking the receiver. Nodes enforce domain rules and permissions. A late failure cannot roll back earlier side effects. Terminal results are keyed by expanded node path and output name. Each node runs once per run.
+Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each node executes once per run. The host receives terminal results with expanded node/output IDs.
 
-Limits are 500 expanded nodes, 256 KiB of workflow JSON and 4 MiB of cumulative string outputs and previews. Object memory and execution time remain the host's responsibility.
+Nodes enforce domain rules and permissions. A late failure cannot roll back earlier side effects. Limits are 500 expanded nodes, 256 KiB of workflow JSON and 4 MiB of cumulative string outputs and previews. Object memory and execution time remain the host's responsibility.

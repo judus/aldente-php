@@ -19,7 +19,7 @@ final class Registry
 
     public function register(Operation $op): void
     {
-        $id = $op->schema->type();
+        $id = $op->schema->type;
         if (isset($this->operations[$id])) {
             throw new \LogicException("Duplicate node $id");
         }
@@ -34,6 +34,6 @@ final class Registry
     /** @return array<string,array<string,mixed>> */
     public function catalog(): array
     {
-        return array_map(fn (Operation $op) => $op->spec(), $this->operations);
+        return array_map(fn (Operation $op) => $op->schema->spec(), $this->operations);
     }
 }

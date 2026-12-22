@@ -8,7 +8,7 @@ abstract readonly class Port
 {
     public string $label;
 
-    final public function __construct(public string $name, public string $type, ?string $label = null)
+    public function __construct(public string $name, public string $type, ?string $label = null)
     {
         $this->label = $label ?? ucfirst($name);
         Signal::checkName($name, $this->label);

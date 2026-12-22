@@ -73,7 +73,7 @@ final class Compiler
     {
         $this->steps[$id] = new Step($op);
         $ports = [];
-        foreach (['outputs' => $op->outputs, 'inputs' => $op->inputs, 'parameters' => $op->controls] as $side => $fields) {
+        foreach (['outputs' => $op->schema->outputs, 'inputs' => $op->schema->inputs, 'parameters' => $op->schema->controls] as $side => $fields) {
             foreach ($fields as $key => $field) {
                 $ports[$side][$key] = new Slot($id, $key, $field->type);
             }
@@ -109,7 +109,7 @@ final class Compiler
             foreach ($n->values as $key => $value) {
                 $slot = $ports['parameters'][$key] ?? throw new InvalidGraph("Unknown control $key");
                 $step = $this->steps[$slot->id];
-                $step->values[$slot->key] = $step->operation->controls[$slot->key]->read($value);
+                $step->values[$slot->key] = $step->operation->schema->controls[$slot->key]->read($value);
             }
             $children[$n->id] = $ports;
         }

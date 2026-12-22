@@ -12,7 +12,7 @@ final class Signal
 
     public static function checkName(string $name, string $label): void
     {
-        if (! preg_match('/^[a-z][a-zA-Z0-9_]{0,63}$/D', $name) || in_array($name, ['context', 'constructor', 'toString', 'valueOf', 'toLocaleString', 'isPrototypeOf', 'hasOwnProperty', 'propertyIsEnumerable'], true) || trim($label) === '') {
+        if (! preg_match('/^[a-z][a-zA-Z0-9_]{0,63}$/D', $name) || in_array($name, ['constructor', 'toString', 'valueOf', 'toLocaleString', 'isPrototypeOf', 'hasOwnProperty', 'propertyIsEnumerable'], true) || trim($label) === '') {
             throw new LogicException("Invalid field name or label for $name");
         }
     }

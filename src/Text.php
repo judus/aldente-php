@@ -6,20 +6,18 @@ namespace Werft\Graph;
 
 final class Text implements NodeInterface
 {
-    public static function getSchema(): NodeSchemaInterface
+    public static function getSchema(): NodeSchema
     {
         return NodeSchema::create(
             id: 'text',
-            name: 'Text',
             category: 'Text',
-            inputs: [],
-            controls: [new UI\TextInput('text', '')],
+            controls: [new UI\TextInput('text', default: 'Hello Werft')],
             outputs: [new Output('result', 'string')],
         );
     }
 
-    public function execute(string $text): NodeResultInterface
+    public function execute(ExecutionContextInterface $context): array
     {
-        return NodeResult::create(['result' => $text]);
+        return ['result' => $context->getString('text')];
     }
 }

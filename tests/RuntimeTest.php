@@ -16,16 +16,16 @@ final class Counted implements Graph\NodeInterface
 {
     public static int $calls = 0;
 
-    public static function getSchema(): Graph\NodeSchemaInterface
+    public static function getSchema(): Graph\NodeSchema
     {
         return Graph\NodeSchema::create('counted', 'Counted', 'Tests', controls: [new Graph\UI\TextInput('value', 'x')], outputs: [new Graph\Output('result', 'string')]);
     }
 
-    public function execute(string $value): Graph\NodeResult
+    public function execute(Graph\ExecutionContextInterface $context): array
     {
         self::$calls++;
 
-        return Graph\NodeResult::create(['result' => $value]);
+        return ['result' => $context->getString('value')];
     }
 }
 final class RuntimeTest extends TestCase

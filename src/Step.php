@@ -14,6 +14,6 @@ final class Step
 
     public function __construct(public readonly Operation $operation)
     {
-        $this->values = array_map(fn (UI\Control $control) => $control->default, $operation->controls);
+        $this->values = array_map(fn (UI\Control $control) => $control->default, $operation->schema->controls);
     }
 }

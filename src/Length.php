@@ -6,20 +6,19 @@ namespace Werft\Graph;
 
 final class Length implements NodeInterface
 {
-    public static function getSchema(): NodeSchemaInterface
+    public static function getSchema(): NodeSchema
     {
         return NodeSchema::create(
             id: 'length',
             name: 'Text length',
             category: 'Text',
             inputs: [new Input('text', 'string')],
-            controls: [],
             outputs: [new Output('result', 'int')],
         );
     }
 
-    public function execute(string $text): NodeResultInterface
+    public function execute(ExecutionContextInterface $context): array
     {
-        return NodeResult::create(['result' => mb_strlen($text, 'UTF-8')]);
+        return ['result' => mb_strlen($context->getString('text'), 'UTF-8')];
     }
 }
