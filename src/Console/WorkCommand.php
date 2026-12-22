@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Werft\Laravel\Console;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Config;
+use Symfony\Component\Process\Exception\RuntimeException;
+use Symfony\Component\Process\Process;
+use Werft\Laravel\Execution\Run;
+use Werft\Laravel\Execution\Worker;
+
+final class WorkCommand extends Command
+{
+    protected $signature = 'werft:work {--once : Process at most one queued run in this process}';
+
+    protected $description = 'Execute Werft runs, isolating each run in a fresh application';
+
+    public function handle(): void
+    {
+        if ($this->option('once')) {
+            (new Worker)->once();
+
+            return;
+        }
+        $sweep = 0;
+        for (; ;) {
+            if (time() >= $sweep) {
+                Run::query()->where('deadline', '<', now())->update(Run::finish('failed', 'Worker deadline exceeded'));
+                Run::query()->whereNotIn('status', Run::ACTIVE)->where('updated_at', '<', now()->subHours(Config::integer('werft.retention_hours')))->delete();
+                $sweep = time() + 30;
+            }
+            if (! Worker::pending()) {
+                usleep(350000);
+
+                continue;
+            }
+            $child = new Process([PHP_BINARY, base_path('artisan'), 'werft:work', '--once'], base_path(), timeout: Config::integer('werft.run_seconds'));
+            try {
+                $child->mustRun(function (string $type, string $chunk): void {
+                    $this->output->write($chunk);
+                });
+            } catch (RuntimeException $error) {
+                report($error);
+                sleep(1);
+            }
+        }
+    }
+}

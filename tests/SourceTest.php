@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Werft\Graph\Catalog\Registry;
 use Werft\Graph\Exceptions\InvalidRegistration;
+use Werft\Laravel\Execution\Worker;
 use Werft\Laravel\WerftServiceProvider;
 
 #[RunTestsInSeparateProcesses]
@@ -102,9 +105,18 @@ NODE;
     public function test_catalog_and_execution_share_the_same_schema(): void
     {
         $this->putJson(self::URL, ['revision' => null, 'source' => self::CODE])->assertCreated();
+        config(['database.default' => 'testing']);
+        Artisan::call('migrate');
         $catalog = $this->getJson('/werft/catalog')->assertJsonPath('my_text_v1.source', 'MyText');
         self::assertTrue(class_exists('Werft\Nodes\MyText', false));
-        $this->postJson('/werft/runs', ['format' => 1, 'definitions' => [], 'root' => ['nodes' => [['type' => 'my_text_v1', 'id' => 'a', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) []]], 'cables' => []]])->assertOk()->assertJsonPath('0.value', 'HELLO');
+        $doc = ['format' => 1, 'definitions' => [], 'root' => ['nodes' => [['type' => 'my_text_v1', 'id' => 'a', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) []]], 'cables' => []]];
+        $doc['interface'] = ['inputs' => [], 'parameters' => [], 'outputs' => [['id' => 'answer', 'target' => ['node' => 'a', 'port' => 'result']]]];
+        $id = $this->postJson('/werft/runs', ['workflow' => (string) Str::uuid(), 'name' => 'Test', 'document' => $doc])->assertStatus(202)->json('id');
+        if (! is_string($id)) {
+            self::fail('Missing id');
+        }
+        (new Worker)->once();
+        $this->getJson('/werft/runs/'.$id)->assertJsonPath('outputs.0.value', 'HELLO');
         $native = app(Registry::class)->get('my_text_v1') ?? self::fail('Missing saved node');
         self::assertSame('Werft\Nodes\MyText', $native->class);
         self::assertSame($native->schema->spec() + ['source' => 'MyText'], $catalog->json('my_text_v1'));

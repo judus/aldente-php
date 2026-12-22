@@ -11,6 +11,7 @@ use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Execution\Runner;
 use Werft\Laravel\Console\InstallCommand;
 use Werft\Laravel\Console\MakeNodeCommand;
+use Werft\Laravel\Console\WorkCommand;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
 use Werft\Laravel\Source\SourceStore;
 
@@ -34,7 +35,7 @@ final class WerftServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class, MakeNodeCommand::class]);
+            $this->commands([InstallCommand::class, MakeNodeCommand::class, WorkCommand::class]);
         }
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'werft');
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');

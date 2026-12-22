@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Werft\Laravel\Execution;
+
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Config;
+use stdClass;
+use Throwable;
+use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Graph\Exceptions\OutputLimitExceeded;
+use Werft\Graph\Execution\Frame;
+use Werft\Graph\Execution\Runner;
+use Werft\Graph\Nodes\OutputText;
+use Werft\Graph\Nodes\PreviewText;
+use Werft\Laravel\Exceptions\RunCancelled;
+use Werft\Laravel\Exceptions\StudioConfigurationException;
+
+/** A fresh PHP process owns one invocation and all live values, including during inspection. */
+final class Worker
+{
+    private bool $step = false;
+
+    private int $done = 0;
+
+    /** @var list<array{id:string,title:string,value:scalar,preview:bool}> */
+    private array $displays = [];
+
+    public static function pending(): ?Run
+    {
+        $query = Run::query()->where('status', 'queued');
+        $query->orderByDesc('priority')->orderBy('id');
+
+        return $query->first();
+    }
+
+    public function once(): void
+    {
+        $run = self::pending();
+        if (! $run || ! $run->transition(['status' => 'running', 'deadline' => now()->addSeconds(Config::integer('werft.run_seconds'))])) {
+            return;
+        }
+        $id = $run->id;
+        try {
+            if ($run->snapshot === null) {
+                throw new StudioConfigurationException('Missing run snapshot');
+            }
+            $job = json_decode($run->snapshot, false, 64, JSON_THROW_ON_ERROR);
+            if (! $job instanceof stdClass || ! isset($job->document) || ! ($job->inputs ?? null) instanceof stdClass) {
+                throw new StudioConfigurationException('Corrupt run snapshot');
+            }
+            $user = Auth::user();
+            if (! $user) {
+                Auth::onceUsingId($run->actor);
+                $user = Auth::user();
+            }
+            $actor = $user?->getAuthIdentifier();
+            if ((! is_string($actor) && ! is_int($actor)) || ! hash_equals($run->owner, hash('sha256', $user::class."\0".$run->actor)) || (string) $actor !== $run->actor) {
+                throw new StudioConfigurationException('The run owner is unavailable');
+            }
+            $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame));
+            $this->finish($id, Run::finish('completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $this->done]);
+        } catch (RunCancelled $error) {
+            $this->finish($id, Run::finish('cancelled', $error->getMessage()));
+        } catch (InvalidGraph|OutputLimitExceeded $error) {
+            $this->finish($id, Run::finish('failed', $error->getMessage()));
+        } catch (Throwable $error) {
+            $this->finish($id, Run::finish('failed', 'Execution failed. Check the worker log.'));
+            report($error);
+        }
+    }
+
+    /** @param array<string,mixed> $changes */
+    private function finish(int $id, array $changes): void
+    {
+        do {
+            $run = Run::query()->findOrFail($id);
+            if (! in_array($run->status, Run::ACTIVE, true)) {
+                return;
+            }
+            if ($run->status === 'cancelling') {
+                $changes = Run::finish('cancelled');
+            }
+        } while (! $run->transition($changes));
+    }
+
+    private function matches(Run $run, string $node, string $phase): bool
+    {
+        $boundaries = $run->boundaries;
+        foreach ($run->breakpoints as $key => $armed) {
+            if ($phase === $armed && $boundaries[$key][$phase] === $node) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function boundary(int $id, Frame $frame): void
+    {
+        $phase = $frame->outputs === null ? 'before' : 'after';
+        $class = $frame->step->operation->class;
+        if ($frame->outputs !== null) {
+            $this->done++;
+            if ($class === OutputText::class || $class === PreviewText::class) {
+                $value = $frame->outputs['result'];
+                if (! is_string($value)) {
+                    throw new StudioConfigurationException('Expected text');
+                }
+                $this->displays[] = ['id' => $frame->id.'/result', 'title' => $frame->step->operation->schema->name, 'value' => $value, 'preview' => $class === PreviewText::class];
+            }
+        }
+        do {
+            $run = Run::query()->findOrFail($id);
+            if (! in_array($run->status, ['running', 'pausing'], true)) {
+                throw new RunCancelled('Run stopped');
+            }
+            $stop = $run->status === 'pausing' || ($this->step && $phase === 'after') || $this->matches($run, $frame->id, $phase);
+            $changes = ['node' => $frame->id, 'phase' => $phase, 'done' => $this->done];
+            if ($stop) {
+                $changes += ['status' => 'paused', 'inspection' => json_encode($frame->inspect(), JSON_THROW_ON_ERROR)];
+            }
+        } while (! $run->transition($changes));
+        if (! $stop) {
+            return;
+        }
+        $until = microtime(true) + Config::integer('werft.pause_seconds');
+        while (microtime(true) < $until) {
+            usleep(150000);
+            $run = Run::query()->findOrFail($id);
+            if ($run->status === 'paused') {
+                continue;
+            }
+            if (! in_array($run->status, ['resuming', 'stepping'], true)) {
+                throw new RunCancelled('Run stopped');
+            }
+            $this->step = $run->status === 'stepping';
+            if ($run->transition(['status' => 'running', 'inspection' => null])) {
+                return;
+            }
+        }
+        throw new RunCancelled('Inspection timed out');
+    }
+}

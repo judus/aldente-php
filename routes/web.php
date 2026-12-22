@@ -3,10 +3,13 @@
 declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
+use Werft\Laravel\Http\Controllers\RunController;
 use Werft\Laravel\Http\Controllers\SourceController;
 use Werft\Laravel\Http\Controllers\StudioController;
+use Werft\Laravel\Http\Controllers\WorkflowController;
 use Werft\Laravel\Http\Controllers\WorkspaceController;
 use Werft\Laravel\Http\Middleware\Principal;
+use Werft\Laravel\Http\Middleware\WorkflowKey;
 
 $prefix = config('werft.prefix');
 $middleware = config('werft.middleware');
@@ -26,6 +29,18 @@ Route::prefix($prefix)->name('werft.')->group(function () use ($middleware) {
         Route::get('catalog', [StudioController::class, 'catalog'])->name('catalog');
         Route::get('workspace', [WorkspaceController::class, 'show'])->name('workspace');
         Route::put('workspace', [WorkspaceController::class, 'save'])->name('save');
-        Route::post('runs', [StudioController::class, 'run'])->name('run');
+        Route::post('runs', [RunController::class, 'submit']);
+        Route::get('runs', [RunController::class, 'index']);
+        Route::get('runs/{uuid}', [RunController::class, 'show'])->whereUuid('uuid');
+        Route::post('runs/{uuid}/{action}', [RunController::class, 'command'])->whereUuid('uuid')->whereIn('action', ['pause', 'resume', 'step', 'cancel', 'breakpoints']);
+        Route::match(['POST', 'DELETE'], 'workflows/{workflow}/key', [WorkflowController::class, 'key'])->whereUuid('workflow');
+    });
+    Route::prefix('api')->middleware(WorkflowKey::class)->group(function () {
+        Route::get('workflows', [WorkflowController::class, 'index']);
+        Route::get('workflows/{workflow}/schema', [WorkflowController::class, 'schema'])->whereUuid('workflow');
+        Route::post('workflows/{workflow}/runs', [RunController::class, 'submit'])->whereUuid('workflow');
+        Route::get('runs/{uuid}', [RunController::class, 'show'])->whereUuid('uuid');
+        Route::get('runs/{uuid}/outputs', [RunController::class, 'outputs'])->whereUuid('uuid');
+        Route::post('runs/{uuid}/{action}', [RunController::class, 'command'])->whereUuid('uuid')->whereIn('action', ['cancel', 'pause', 'resume', 'step']);
     });
 });

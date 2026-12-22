@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Orchestra\Testbench\TestCase;
+use Symfony\Component\HttpFoundation\Response;
 use Werft\Graph;
 use Werft\Laravel\Exceptions\WorkspaceStorageException;
 use Werft\Laravel\Source\SourceStore;
@@ -83,13 +85,64 @@ final class PackageTest extends TestCase
         return ['files' => [['id' => $id, 'draft' => null, 'saved' => $this->graph(), 'name' => 'Orders', 'modified' => 123, 'favorite' => false]], 'releases' => [], 'open' => [$id], 'active' => $id];
     }
 
+    /** @param array<string,mixed> $doc
+     * @return TestResponse<Response>
+     */
+    private function execute(array $doc, string $source = 'a'): TestResponse
+    {
+        $doc['interface'] = ['inputs' => [], 'parameters' => [], 'outputs' => [['id' => 'answer', 'target' => ['node' => $source, 'port' => 'result']]]];
+        $url = '/internal/flows/runs';
+        $id = $this->postJson($url, ['workflow' => (string) Str::uuid(), 'name' => 'Test', 'document' => $doc])->assertStatus(202)->json('id');
+        if (! is_string($id)) {
+            self::fail('Missing run id');
+        }
+        Artisan::call('werft:work', ['--once' => true]);
+
+        return $this->getJson("$url/$id")->assertOk();
+    }
+
+    public function test_remote_key_is_scoped_and_inputs_are_checked_before_queuing(): void
+    {
+        $this->asUser(1);
+        $data = $this->space();
+        $workflow = $data['active'];
+        $graph = $this->graph();
+        $graph['interface'] = ['inputs' => [], 'parameters' => [['id' => 'who', 'target' => ['node' => 'a', 'port' => 'name']]], 'outputs' => [['id' => 'greeting', 'target' => ['node' => 'a', 'port' => 'result']]]];
+        $data['files'][0]['saved'] = $graph;
+        $base = '/internal/flows';
+        $this->putJson("$base/workspace", $data)->assertOk();
+        $path = "$base/api/workflows/$workflow";
+        $this->getJson("$path/schema")->assertUnauthorized();
+        $key = "$base/workflows/$workflow/key";
+        $token = $this->postJson($key)->assertCreated()->json('token');
+        if (! is_string($token)) {
+            self::fail('Missing token');
+        }
+        $headers = ['Authorization' => 'Bearer '.$token];
+        $this->getJson("$path/schema", $headers)->assertOk()->assertJsonPath('inputs.0.name', 'who');
+        $this->getJson("$base/api/workflows/".Str::uuid().'/schema', $headers)->assertNotFound();
+        $this->postJson("$path/runs", ['inputs' => ['bad' => 1]], $headers)->assertUnprocessable();
+        $this->assertDatabaseCount('werft_runs', 0);
+        $id = $this->postJson("$path/runs", ['inputs' => ['who' => 'Ada']], $headers)->assertStatus(202)->json('id');
+        if (! is_string($id)) {
+            self::fail('Missing id');
+        }
+        Artisan::call('werft:work', ['--once' => true]);
+        $this->getJson("$base/api/runs/$id", $headers)->assertJsonPath('status', 'completed')->assertJsonPath('outputs.0.value', '2026: Ada');
+        $this->asUser(2);
+        $this->getJson("$base/runs/$id")->assertNotFound();
+        $this->asUser(1);
+        $this->deleteJson($key)->assertOk();
+        $this->getJson("$base/api/runs/$id", $headers)->assertUnauthorized();
+    }
+
     public function test_custom_host_catalog_and_dependency_injection(): void
     {
         $this->getJson('/internal/flows/catalog')->assertUnauthorized();
         $this->postJson('/internal/flows/runs', $this->graph())->assertUnauthorized();
         $this->asUser(1);
         $this->getJson('/internal/flows/catalog')->assertOk()->assertJsonPath('greeting_v1.controls.0.key', 'name')->assertJsonMissingPath('text_v1');
-        $this->postJson('/internal/flows/runs', $this->graph())->assertOk()->assertJsonPath('0.value', '2026:   Werft  ');
+        $this->execute($this->graph())->assertJsonPath('outputs.0.value', '2026:   Werft  ');
         $this->postJson('/internal/flows/runs', ['format' => 1])->assertStatus(422);
         $this->getJson('/werft/catalog')->assertNotFound();
     }
@@ -100,7 +153,7 @@ final class PackageTest extends TestCase
         $this->asUser(1);
         $doc = $this->graph('case_v1');
         $doc['root']['nodes'][0]['values'] = (object) [];
-        $this->postJson('/internal/flows/runs', $doc)
+        $this->postJson('/internal/flows/runs', ['document' => $doc, 'name' => 'Test', 'workflow' => (string) Str::uuid()])
             ->assertUnprocessable()
             ->assertJsonPath('message', 'Connect a / text before running.');
     }
@@ -109,9 +162,7 @@ final class PackageTest extends TestCase
     {
         config(['werft.nodes' => [BadGreeting::class]]);
         $this->asUser(1);
-        $this->withoutExceptionHandling();
-        $this->expectException(Graph\Exceptions\InvalidNodeOutput::class);
-        $this->postJson('/internal/flows/runs', $this->graph());
+        $this->execute($this->graph())->assertJsonPath('status', 'failed')->assertJsonPath('outputs', []);
     }
 
     public function test_artisan_node_runs_with_a_handwritten_node_after_registration(): void
@@ -133,10 +184,9 @@ final class PackageTest extends TestCase
             $doc = $this->graph();
             $doc['root']['nodes'][] = ['type' => 'relay_message_v1', 'id' => 'b', 'position' => ['x' => 300, 'y' => 0], 'values' => (object) []];
             $doc['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'result'], 'to' => ['node' => 'b', 'port' => 'text']];
-            $this->postJson('/internal/flows/runs', $doc)->assertOk()->assertJsonCount(1)
-                ->assertJsonPath('0.id', 'b/result')->assertJsonPath('0.value', '2026:   Werft  ');
+            $this->execute($doc, 'b')->assertJsonCount(1, 'outputs')->assertJsonPath('outputs.0.id', 'answer')->assertJsonPath('outputs.0.value', '2026:   Werft  ');
             $doc['root']['cables'] = [];
-            $this->postJson('/internal/flows/runs', $doc)->assertOk()->assertJsonPath('1.value', 'Hello Werft');
+            $this->execute($doc, 'b')->assertJsonPath('outputs.0.value', 'Hello Werft');
         } finally {
             File::deleteDirectory($root);
         }

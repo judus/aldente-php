@@ -6,12 +6,8 @@ namespace Werft\Laravel\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Werft\Graph\Catalog\Registry;
-use Werft\Graph\Exceptions\InvalidGraph;
-use Werft\Graph\Exceptions\OutputLimitExceeded;
-use Werft\Graph\Execution\Runner;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
 use Werft\Laravel\Source\SourceStore;
 
@@ -60,21 +56,5 @@ final class StudioController
         }
 
         return response()->json((object) $catalog);
-    }
-
-    public function run(Request $request, Runner $runner): JsonResponse
-    {
-        abort_unless($request->isJson(), 415);
-        abort_if(strlen($request->getContent()) > 262144, 413);
-        try {
-            $doc = json_decode($request->getContent(), false, 64, JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            return response()->json(['message' => 'Malformed graph JSON'], 422);
-        }
-        try {
-            return response()->json($runner->run($doc));
-        } catch (InvalidGraph|OutputLimitExceeded $error) {
-            return response()->json(['message' => $error->getMessage()], 422);
-        }
     }
 }
