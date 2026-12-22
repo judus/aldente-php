@@ -31,7 +31,7 @@ All paths are relative to the configured prefix. The web middleware group handle
 - PUT /workspace stores active, open, files and releases in one atomic replace. Send the previous revision in X-Werft-Revision after creation. HTTP 409 indicates stale state. Reload after exporting pending edits. Published versions are append-only.
 - POST /runs takes a format 1 graph and returns one record per unwired output with expanded node/output path, title and scalar value or preview. Invalid or incomplete graphs return HTTP 422. Runs are synchronous. A timeout does not imply rollback.
 
-A private workspace stores current saved documents, recoverable drafts, open tabs and composition versions. The workspace payload is bounded at 4 MiB and individual workflows at 256 KiB. Explicit saves replace the prior saved document. No shared editing, revision archive, code upload or worker queue is enabled.
+A private workspace stores current saved documents, recoverable drafts, open tabs and composition versions. The workspace payload is bounded at 4 MiB and individual workflows at 256 KiB. Explicit saves replace the prior saved document. Workflow storage has no shared editing, revision archive or worker queue. PHP source editing is configured separately.
 
 ## Development
 
