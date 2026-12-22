@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Werft\Graph\UI;
+
+final readonly class Group extends Row
+{
+    /** @param list<Element> $children */
+    public function __construct(private string $label, array $children, private bool $collapsed = false)
+    {
+        if (trim($label) === '') {
+            throw new \LogicException('A group needs a label');
+        }
+        parent::__construct($children);
+    }
+
+    public function layout(): array
+    {
+        return ['kind' => 'group', 'label' => $this->label, 'collapsed' => $this->collapsed, 'children' => $this->children()];
+    }
+}

@@ -4,11 +4,22 @@ declare(strict_types=1);
 
 namespace Werft\Graph;
 
-#[Node('length_v1', 'Text length', 'Text')]
-final class Length
+final class Length implements NodeInterface
 {
-    public function __invoke(string $text): int
+    public static function getSchema(): NodeSchemaInterface
     {
-        return mb_strlen($text, 'UTF-8');
+        return NodeSchema::create(
+            id: 'length',
+            name: 'Text length',
+            category: 'Text',
+            inputs: [new Input('text', 'string')],
+            controls: [],
+            outputs: [new Output('result', 'int')],
+        );
+    }
+
+    public function execute(string $text): NodeResultInterface
+    {
+        return NodeResult::create(['result' => mb_strlen($text, 'UTF-8')]);
     }
 }

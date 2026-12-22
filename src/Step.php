@@ -6,14 +6,14 @@ namespace Werft\Graph;
 
 final class Step
 {
-    /** @var array<string,string> */
+    /** @var array<string,Slot> */
     public array $sources = [];
 
-    /** @var array<string,bool|int|string> */
+    /** @var array<string,bool|int|float|string> */
     public array $values;
 
     public function __construct(public readonly Operation $operation)
     {
-        $this->values = $operation->defaults;
+        $this->values = array_map(fn (UI\Control $control) => $control->default, $operation->controls);
     }
 }

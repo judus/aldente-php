@@ -7,93 +7,115 @@ namespace Werft\Graph;
 use LogicException;
 use ReflectionClass;
 use ReflectionNamedType;
-use ReflectionType;
+use Werft\Graph\UI\Control;
+use Werft\Graph\UI\Element;
 
-/** Only explicit, invokable classes in the host registry are executable. */
 final readonly class Operation
 {
-    /** @param array<string, string> $inputs
-     * @param array<string, string|bool|int> $defaults */
-    private function __construct(
-        public string $class,
-        public Node $node,
-        public array $inputs,
-        public array $defaults,
-        public string $output,
-    ) {}
+    /** @param class-string<NodeInterface> $class
+     * @param array<string,Input> $inputs
+     * @param array<string,Control> $controls
+     * @param array<string,Output> $outputs */
+    private function __construct(public string $class, public NodeSchemaInterface $schema, public array $inputs, public array $controls, public array $outputs, private bool $withContext) {}
 
     /** @param class-string $class */
     public static function describe(string $class): self
     {
         $reflection = new ReflectionClass($class);
-        $attributes = $reflection->getAttributes(Node::class);
-        if (count($attributes) !== 1 || ! $reflection->isInstantiable() || ! $reflection->hasMethod('__invoke')) {
-            throw new LogicException("Invalid Werft node $class");
+        if (! is_subclass_of($class, NodeInterface::class) || ! $reflection->isInstantiable() || ! $reflection->hasMethod('execute')) {
+            throw new LogicException("$class must implement NodeInterface and declare execute()");
         }
-        $node = $attributes[0]->newInstance();
-        $method = $reflection->getMethod('__invoke');
-        if (! $method->isPublic() || $method->isStatic() || $method->isVariadic()) {
-            throw new LogicException("Invalid node method on $class");
+        $schema = $class::getSchema();
+        if (! preg_match('/^[a-z][a-z0-9_]{0,55}_v[1-9][0-9]{0,5}$/D', $schema->type()) || trim($schema->name()) === '' || trim($schema->category()) === '') {
+            throw new LogicException("Invalid node ID, name or category on $class");
         }
-        $parameters = [];
+        self::checkList($schema->inputs(), Input::class);
+        self::checkList($schema->outputs(), Output::class);
+        self::checkList($schema->controls(), Element::class);
+        $inputs = $controls = $outputs = $arguments = [];
+        foreach ($schema->inputs() as $input) {
+            if (isset($inputs[$input->name])) {
+                throw new LogicException("Invalid or duplicate input on $class");
+            }
+            $inputs[$input->name] = $input;
+            $arguments[$input->name] = $input->type;
+        }
+        foreach ($schema->controls() as $element) {
+            foreach ($element->fields() as $field) {
+                if (isset($arguments[$field->name])) {
+                    throw new LogicException("Duplicate argument $field->name");
+                }
+                $controls[$field->name] = $field;
+                $arguments[$field->name] = $field->type;
+                if ($field->connectable) {
+                    $inputs[$field->name] = new Input($field->name, $field->type, $field->label);
+                }
+            }
+        }
+        foreach ($schema->outputs() as $output) {
+            if (isset($outputs[$output->name])) {
+                throw new LogicException("Invalid or duplicate output on $class");
+            }
+            $outputs[$output->name] = $output;
+        }
+        if (! $outputs) {
+            throw new LogicException("Declare at least one output on $class");
+        }
+        $method = $reflection->getMethod('execute');
+        $return = $method->getReturnType();
+        if (! $method->isPublic() || $method->isStatic() || $method->isVariadic() || $method->returnsReference() || ! $return instanceof ReflectionNamedType || $return->allowsNull() || ! is_a($return->getName(), NodeResultInterface::class, true)) {
+            throw new LogicException("Declare public execute() returning NodeResultInterface on $class");
+        }
+        $withContext = false;
         foreach ($method->getParameters() as $param) {
-            if ($param->isPassedByReference()) {
-                throw new LogicException('References are not allowed');
+            $name = $param->getName();
+            $type = $param->getType();
+            if ($name === 'context') {
+                $arguments[$name] = ExecutionContextInterface::class;
+                $withContext = true;
             }
-            $parameters[$param->getName()] = [
-                'type' => self::type($param->getType()),
-                'optional' => $param->isDefaultValueAvailable(),
-                'default' => $param->isDefaultValueAvailable() ? $param->getDefaultValue() : null,
-            ];
+            if ($param->isPassedByReference() || $param->isOptional() || ! $type instanceof ReflectionNamedType || $type->allowsNull() || $type->getName() !== ($arguments[$name] ?? null)) {
+                throw new LogicException("Parameter $name of $class::execute must match its schema exactly");
+            }
+            unset($arguments[$name]);
+        }
+        if ($arguments) {
+            throw new LogicException("Missing parameters on $class::execute: ".implode(', ', array_keys($arguments)));
+        }
+        $op = new self($class, $schema, $inputs, $controls, $outputs, $withContext);
+        if (! mb_check_encoding($op->spec(), 'UTF-8')) {
+            throw new LogicException('Invalid UTF-8 in schema');
         }
 
-        return self::signature($class, $node, $parameters, self::type($method->getReturnType()));
+        return $op;
     }
 
-    /** @param array<string,array{type:string,optional:bool,default:mixed}> $parameters */
-    public static function signature(string $class, Node $node, array $parameters, string $output): self
+    /** @param array<mixed> $items */
+    private static function checkList(array $items, string $type): void
     {
-        if (! preg_match('/^[a-z][a-z0-9_]{0,55}_v[1-9][0-9]{0,5}$/D', $node->id) || trim($node->title) === '' || trim($node->category) === '') {
-            throw new LogicException("Expected a versioned node ID, title and category on $class");
+        if (! array_is_list($items)) {
+            throw new LogicException("Expected a list of $type");
         }
-
-        self::scalar($output);
-        $inputs = $defaults = [];
-        foreach ($parameters as $name => $param) {
-            if (! preg_match('/^[a-z][a-zA-Z0-9_]{0,63}$/D', $name) || in_array($name, ['constructor', 'toString', 'valueOf', 'toLocaleString', 'isPrototypeOf', 'hasOwnProperty', 'propertyIsEnumerable'], true)) {
-                throw new LogicException("Invalid node parameter $name");
+        foreach ($items as $item) {
+            if (! $item instanceof $type) {
+                throw new LogicException("Expected $type");
             }
-            $type = $param['type'];
-            self::scalar($type);
-            if (! $param['optional']) {
-                $inputs[$name] = $type;
-
-                continue;
-            }
-            $value = $param['default'];
-            if (! self::accepts($type, $value) || (is_string($value) && self::length($value) > 120)) {
-                throw new LogicException("Invalid default for $name");
-            }
-            $defaults[$name] = $value;
-        }
-
-        return new self($class, $node, $inputs, $defaults, $output);
-    }
-
-    private static function scalar(string $name): void
-    {
-        if (! in_array($name, ['string', 'int', 'bool'], true)) {
-            throw new LogicException('Node signatures require string, bool or int types');
         }
     }
 
-    private static function type(?ReflectionType $t): string
+    /** @param array<string,mixed> $args */
+    public function invoke(NodeInterface $node, array $args, ExecutionContextInterface $context): NodeResultInterface
     {
-        if (! $t instanceof ReflectionNamedType || $t->allowsNull()) {
-            throw new LogicException('Node signatures require string, bool or int types');
+        if (! $node instanceof $this->class) {
+            throw new LogicException("Resolver must provide $this->class");
         }
+        if ($this->withContext) {
+            $args['context'] = $context;
+        }
+        // The schema-specific method signature was checked at registration.
+        $execute = \Closure::fromCallable([$node, 'execute']);
 
-        return $t->getName();
+        return $execute(...$args);
     }
 
     public static function length(string $s): int
@@ -101,29 +123,13 @@ final readonly class Operation
         return intdiv(strlen(mb_convert_encoding($s, 'UTF-16LE', 'UTF-8')), 2);
     }
 
-    /** @phpstan-assert-if-true string|int|bool $value */
-    public static function accepts(string $type, mixed $value): bool
-    {
-        return match ($type) {
-            'int' => is_int($value) && $value >= -2147483648 && $value <= 2147483647, 'bool' => is_bool($value), 'string' => is_string($value), default => false
-        };
-    }
-
-    /** @return array<string, mixed> */
+    /** @return array<string,mixed> */
     public function spec(): array
     {
-        $controls = $inputs = [];
-        foreach ($this->inputs as $id => $signal) {
-            $inputs[] = ['id' => $id, 'label' => ucfirst($id), 'signal' => $signal];
-        }
-        foreach ($this->defaults as $key => $initial) {
-            $controls[] = ['key' => $key, 'label' => ucfirst($key), 'initial' => $initial] + match (get_debug_type($initial)) {
-                'int' => ['kind' => 'integer', 'min' => -2147483648, 'max' => 2147483647],
-                'bool' => ['kind' => 'toggle'],
-                'string' => ['kind' => 'text'],
-            };
-        }
-
-        return ['title' => $this->node->title, 'category' => $this->node->category, 'inputs' => $inputs, 'outputs' => [['id' => 'result', 'label' => 'Result', 'signal' => $this->output]], 'controls' => $controls];
+        return ['title' => $this->schema->name(), 'category' => $this->schema->category(),
+            'inputs' => array_map(fn (Input $p) => $p->spec(), array_values($this->inputs)),
+            'outputs' => array_map(fn (Output $p) => $p->spec(), array_values($this->outputs)),
+            'controls' => array_map(fn (Control $c) => $c->spec(), array_values($this->controls)),
+            'layout' => array_map(fn (Element $e) => $e->layout(), $this->schema->controls())];
     }
 }

@@ -72,12 +72,11 @@ final class Compiler
     private function leaf(string $id, Operation $op): array
     {
         $this->steps[$id] = new Step($op);
-        $ports = ['outputs' => ['result' => new Slot($id, 'result', $op->output)]];
-        foreach ($op->inputs as $key => $type) {
-            $ports['inputs'][$key] = new Slot($id, $key, $type);
-        }
-        foreach ($op->defaults as $key => $value) {
-            $ports['parameters'][$key] = new Slot($id, $key, get_debug_type($value));
+        $ports = [];
+        foreach (['outputs' => $op->outputs, 'inputs' => $op->inputs, 'parameters' => $op->controls] as $side => $fields) {
+            foreach ($fields as $key => $field) {
+                $ports[$side][$key] = new Slot($id, $key, $field->type);
+            }
         }
 
         return $ports;
@@ -109,10 +108,8 @@ final class Compiler
             }
             foreach ($n->values as $key => $value) {
                 $slot = $ports['parameters'][$key] ?? throw new InvalidGraph("Unknown control $key");
-                if (! Operation::accepts($slot->type, $value) || (is_string($value) && Operation::length($value) > 120)) {
-                    throw new InvalidGraph("Invalid control $key");
-                }
-                $this->steps[$slot->id]->values[$slot->key] = $value;
+                $step = $this->steps[$slot->id];
+                $step->values[$slot->key] = $step->operation->controls[$slot->key]->read($value);
             }
             $children[$n->id] = $ports;
         }
@@ -120,10 +117,10 @@ final class Compiler
             $a = $children[$c->from->node]['outputs'][$c->from->port] ?? throw new InvalidGraph('Unknown output');
             $b = $children[$c->to->node]['inputs'][$c->to->port] ?? throw new InvalidGraph('Unknown input');
             $step = $this->steps[$b->id];
-            if ($a->type !== $b->type || isset($step->sources[$b->key])) {
+            if (! in_array($b->type, Signal::targets($a->type), true) || isset($step->sources[$b->key])) {
                 throw new InvalidGraph('Incompatible or occupied input');
             }
-            $step->sources[$b->key] = $a->id;
+            $step->sources[$b->key] = $a;
             $edges[$c->from->node][] = $c->to->node;
         }
         $seen = [];
@@ -163,7 +160,7 @@ final class Compiler
         }
         $seen[$id] = false;
         foreach ($edges[$id] ?? [] as $child) {
-            $this->visit($child,$edges,$seen);
+            $this->visit($child, $edges, $seen);
         }
         $seen[$id] = true;
     }

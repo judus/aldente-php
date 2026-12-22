@@ -2,26 +2,30 @@
 
 declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
+use Werft\Graph;
 use Werft\Graph\ChangeCase;
 use Werft\Graph\Compiler;
 use Werft\Graph\InvalidGraph;
 use Werft\Graph\Join;
 use Werft\Graph\Length;
-use Werft\Graph\Node;
 use Werft\Graph\Registry;
 use Werft\Graph\Runner;
 use Werft\Graph\Text;
 
-#[Node('counted_v1', 'Counted', 'Tests')]
-final class Counted
+final class Counted implements Graph\NodeInterface
 {
     public static int $calls = 0;
 
-    public function __invoke(string $value = 'x'): string
+    public static function getSchema(): Graph\NodeSchemaInterface
+    {
+        return Graph\NodeSchema::create('counted', 'Counted', 'Tests', controls: [new Graph\UI\TextInput('value', 'x')], outputs: [new Graph\Output('result', 'string')]);
+    }
+
+    public function execute(string $value): Graph\NodeResult
     {
         self::$calls++;
 
-        return $value;
+        return Graph\NodeResult::create(['result' => $value]);
     }
 }
 final class RuntimeTest extends TestCase
@@ -90,6 +94,6 @@ final class RuntimeTest extends TestCase
                 self::assertNotEmpty($e->getMessage());
             }
         }
-        self::assertSame(0,Counted::$calls);
+        self::assertSame(0, Counted::$calls);
     }
 }

@@ -4,11 +4,22 @@ declare(strict_types=1);
 
 namespace Werft\Graph;
 
-#[Node('join_v1', 'Join text', 'Text')]
-final class Join
+final class Join implements NodeInterface
 {
-    public function __invoke(string $first, string $second, string $separator = ' '): string
+    public static function getSchema(): NodeSchemaInterface
     {
-        return $first.$separator.$second;
+        return NodeSchema::create(
+            id: 'join',
+            name: 'Join text',
+            category: 'Text',
+            inputs: [new Input('first', 'string'), new Input('second', 'string')],
+            controls: [new UI\TextInput('separator', ' ')],
+            outputs: [new Output('result', 'string')],
+        );
+    }
+
+    public function execute(string $first, string $second, string $separator): NodeResultInterface
+    {
+        return NodeResult::create(['result' => $first.$separator.$second]);
     }
 }

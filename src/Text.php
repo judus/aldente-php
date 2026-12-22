@@ -4,11 +4,22 @@ declare(strict_types=1);
 
 namespace Werft\Graph;
 
-#[Node('text_v1', 'Text', 'Text')]
-final class Text
+final class Text implements NodeInterface
 {
-    public function __invoke(string $text = ''): string
+    public static function getSchema(): NodeSchemaInterface
     {
-        return $text;
+        return NodeSchema::create(
+            id: 'text',
+            name: 'Text',
+            category: 'Text',
+            inputs: [],
+            controls: [new UI\TextInput('text', '')],
+            outputs: [new Output('result', 'string')],
+        );
+    }
+
+    public function execute(string $text): NodeResultInterface
+    {
+        return NodeResult::create(['result' => $text]);
     }
 }
