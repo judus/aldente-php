@@ -12,7 +12,7 @@ Start with the authoring API in `src/`. NodeInterface and ExecutionContextInterf
 | Nodes | Built-in node implementations |
 | Catalog | Registry of executable classes and their schemas |
 | Compilation | Compile workflows and expand compositions into steps and slots |
-| Execution | Resolve inputs, run the steps and deliver terminal outputs |
+| Execution | Resolve inputs, run the steps and publish named results |
 | Validation | Validate documents, signal types, names and lengths |
 | Exceptions | Report workflow, node contract and runtime failures |
 
@@ -95,7 +95,7 @@ Return exactly the names and types declared by the outputs. The runner validates
 
 A `Person` output can connect to `new Input('user', UserInterface::class)` when Person implements UserInterface. Fanout shares object identity during a synchronous run. Treat shared objects as immutable. Workflow JSON contains graph structure and scalar controls only.
 
-Terminal objects display their declared type by default. An optional presentation callback on the output may expose a safe UTF-8 string. It runs only for an unwired result. The connected value remains the original object.
+Exposed objects display their declared type by default. An optional presentation callback on the output may expose a safe UTF-8 string. It runs for exposed results and when inspecting an output at a breakpoint. The connected value remains the original object.
 
 ```php
 new Output('person', Person::class, preview: static fn (Person $person): string => $person->publicName())
@@ -103,7 +103,7 @@ new Output('person', Person::class, preview: static fn (Person $person): string 
 
 ## Validation and execution
 
-Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each node executes once per run. The host receives terminal results with expanded node/output IDs.
+Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each node executes once per run. Only explicit workflow bindings publish values. Nodes may declare no outputs and return an empty array.
 
 Nodes enforce domain rules and permissions. A late failure cannot roll back earlier side effects. Limits are 500 expanded nodes, 256 KiB of workflow JSON and 4 MiB of cumulative string outputs and previews. Object memory and execution time remain the host's responsibility.
 
@@ -122,3 +122,26 @@ All runtime exceptions defined by Werft implement `Werft\Graph\Exceptions\GraphE
 Exceptions from application services and node code propagate to the host. Catch only failures your application can handle.
 
 In 0.6, import `InvalidGraph` from `Exceptions` instead of `Validation`. Direct calls to `Control::read` and `Output::present` require the node ID as the second argument. The runner supplies it for node authors.
+
+## Workflow interface and observation
+
+The optional root-level `interface` shares the binding format of a composition. All three lists are required when it is present. Targets use stable IDs in the root graph. A target on a composition follows its existing public binding through nested definitions.
+
+```json
+{
+  "interface": {
+    "inputs": [],
+    "parameters": [{"id":"message","target":{"node":"source","port":"text"}}],
+    "outputs": [{"id":"answer","target":{"node":"transform","port":"result"}}]
+  }
+}
+```
+
+Use `inputs` for open sockets and `parameters` for controls. They share one namespace. Each name starts with an ASCII letter, followed by up to 63 letters, digits or underscores. A control defaults to the value saved in the document. Unconnected sockets without defaults require a value. An output can feed another node and be published simultaneously.
+
+```php
+$schema = $compiler->compile($workflow)->schema();
+$results = $runner->run($workflow, ['message' => 'Hello']);
+```
+
+The optional third argument is a closure receiving an `Execution\Frame` before and after each invocation. Before execution, `outputs` is null. Afterward the frame contains validated outputs, including native PHP objects. `inspect()` returns scalar previews. Keep object references inside the process. A host can wait in the callback to pause before the next node. Each invocation gets fresh runtime values.
