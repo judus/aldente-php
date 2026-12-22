@@ -8,7 +8,7 @@ use Opis\JsonSchema\Validator;
 use stdClass;
 use Werft\Graph\Compiler;
 use Werft\Graph\InvalidGraph;
-use Werft\Graph\Operation;
+use Werft\Graph\TextLength;
 
 final readonly class WorkspaceValidator
 {
@@ -23,7 +23,7 @@ final readonly class WorkspaceValidator
         $ids = $names = [];
         foreach ($space->files as $file) {
             $name = mb_strtolower($file->name);
-            if (isset($ids[$file->id]) || isset($names[$name]) || trim($name) !== $name || Operation::length($file->name) > 80 || preg_match('~[\\\\/\x00-\x1f]|^\.+$~', $name)) {
+            if (isset($ids[$file->id]) || isset($names[$name]) || trim($name) !== $name || TextLength::utf16($file->name) > 80 || preg_match('~[\\\\/\x00-\x1f]|^\.+$~', $name)) {
                 throw new InvalidGraph('Duplicate or invalid workflow');
             }
             $ids[$file->id] = $names[$name] = true;
@@ -56,7 +56,7 @@ final readonly class WorkspaceValidator
             $definitions = array_column($release->bundle->definitions, null, 'id');
             $entry = $definitions[$release->entry] ?? null;
             $link = $entry->publication ?? null;
-            if (! $link || isset($entries[$release->entry]) || $release->bundle->root->nodes || trim($release->category) === '' || Operation::length($release->description) > 500 || Operation::length($release->category) > 48) {
+            if (! $link || isset($entries[$release->entry]) || $release->bundle->root->nodes || trim($release->category) === '' || TextLength::utf16($release->description) > 500 || TextLength::utf16($release->category) > 48) {
                 throw new InvalidGraph('Invalid release');
             }
             $this->consume($definitions, $entry);

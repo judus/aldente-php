@@ -5,9 +5,13 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Werft\Graph\Operation;
 use Werft\Laravel\WerftServiceProvider;
 
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 final class SourceTest extends TestCase
 {
     private const URL = '/werft/sources/MyText';
@@ -16,12 +20,14 @@ final class SourceTest extends TestCase
 <?php
 declare(strict_types=1);
 namespace Werft\Nodes;
-use Werft\Graph\Node;
+use Werft\Graph;
 
-#[Node('my_text_v1','My text','Custom')]
-final class MyText {
-    public function __invoke(string $value='hello', bool $upper=true):string {
-        return $upper?strtoupper($value):$value;
+final class MyText implements Graph\NodeInterface {
+    public static function getSchema():Graph\NodeSchemaInterface{
+        return Graph\NodeSchema::create('my_text','My text','Custom',controls:[new Graph\UI\TextInput('value','hello'),new Graph\UI\Toggle('upper',true)],outputs:[new Graph\Output('result','string')]);
+    }
+    public function execute(string $value,bool $upper):Graph\NodeResult {
+        return Graph\NodeResult::create(['result'=>$upper?strtoupper($value):$value]);
     }
 }
 
@@ -66,7 +72,7 @@ NODE;
         $this->getJson(self::URL)->assertJsonPath('source', self::CODE);
         $this->putJson(self::URL, ['revision' => null, 'source' => self::CODE])->assertConflict();
         $this->putJson(self::URL, ['revision' => $revision, 'source' => str_replace('return', 'return +;', self::CODE)])->assertStatus(422)->assertJsonStructure(['message', 'line']);
-        foreach (['my_text_v1' => 'other_v1', 'string $value' => 'int $value', 'MyText' => 'Other', 'final class' => 'echo 1; final class', '__invoke' => 'process'] as $a => $b) {
+        foreach (['my_text' => 'other', 'string $value' => 'int $value', 'MyText' => 'Other', 'final class' => 'echo 1; final class', 'execute' => 'process', 'new Graph\UI\Toggle' => 'new Graph\UI\Missing'] as $a => $b) {
             $this->putJson(self::URL, ['revision' => $revision, 'source' => str_replace($a, $b, self::CODE)])->assertStatus(422);
         }
         self::assertSame(self::CODE, file_get_contents($path));
@@ -79,13 +85,13 @@ NODE;
         self::assertFileDoesNotExist($this->dir.'/Second.php');
     }
 
-    public function test_file_is_only_loaded_for_a_run_and_uses_native_signatures(): void
+    public function test_catalog_and_execution_share_the_same_schema(): void
     {
         $this->putJson(self::URL, ['revision' => null, 'source' => self::CODE])->assertCreated();
         $catalog = $this->getJson('/werft/catalog')->assertJsonPath('my_text_v1.source', 'MyText');
-        self::assertFalse(class_exists('Werft\Nodes\MyText', false));
+        self::assertTrue(class_exists('Werft\Nodes\MyText', false));
         $this->postJson('/werft/runs', ['format' => 1, 'definitions' => [], 'root' => ['nodes' => [['type' => 'my_text_v1', 'id' => 'a', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) []]], 'cables' => []]])->assertOk()->assertJsonPath('0.value', 'HELLO');
         $native = Operation::describe('Werft\Nodes\MyText');
-        self::assertSame($native->spec() + ['source' => 'MyText'],$catalog->json('my_text_v1'));
+        self::assertSame($native->spec() + ['source' => 'MyText'], $catalog->json('my_text_v1'));
     }
 }

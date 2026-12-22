@@ -38,7 +38,7 @@ final readonly class SourceController
             $file = new NodeSource($name, $data->source);
             $operation = $this->sources->save($file, $data->revision);
 
-            return response()->json($file->document() + ['type' => $operation->node->id, 'spec' => $operation->spec()], $data->revision === null ? 201 : 200);
+            return response()->json($file->document() + $operation, $data->revision === null ? 201 : 200);
         } catch (Error $error) {
             return response()->json(['message' => $error->getRawMessage(), 'line' => $error->getStartLine()], 422);
         } catch (\JsonException|\LogicException $error) {

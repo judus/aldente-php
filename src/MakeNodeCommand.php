@@ -11,7 +11,7 @@ final class MakeNodeCommand extends GeneratorCommand
 {
     protected $signature = 'make:werft-node {name : Class name under Werft/Nodes}';
 
-    protected $description = 'Create an invokable Werft node in this application';
+    protected $description = 'Create a typed Werft node in this application';
 
     protected $type = 'Werft node';
 
@@ -46,6 +46,6 @@ final class MakeNodeCommand extends GeneratorCommand
     {
         $class = class_basename($name);
 
-        return str_replace(['{{ id }}', '{{ title }}'], [Str::snake($class).'_v1', Str::headline($class)], parent::replaceClass($stub, $name));
+        return str_replace(['{{ id }}', '{{ title }}'], [Str::snake($class), Str::headline($class)], parent::replaceClass($stub, $name));
     }
 }

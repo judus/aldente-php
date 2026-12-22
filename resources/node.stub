@@ -4,13 +4,29 @@ declare(strict_types=1);
 
 namespace {{ namespace }};
 
-use Werft\Graph\Node;
+use Werft\Graph\Input;
+use Werft\Graph\NodeInterface;
+use Werft\Graph\NodeResult;
+use Werft\Graph\NodeResultInterface;
+use Werft\Graph\NodeSchema;
+use Werft\Graph\NodeSchemaInterface;
+use Werft\Graph\Output;
 
-#[Node('{{ id }}', '{{ title }}', 'Application')]
-final class {{ class }}
+final class {{ class }} implements NodeInterface
 {
-    public function __invoke(string $value): string
+    public static function getSchema(): NodeSchemaInterface
     {
-        return $value;
+        return NodeSchema::create(
+            id: '{{ id }}',
+            name: '{{ title }}',
+            category: 'Application',
+            inputs: [new Input('value', 'string')],
+            outputs: [new Output('result', 'string')],
+        );
+    }
+
+    public function execute(string $value): NodeResultInterface
+    {
+        return NodeResult::create(['result' => $value]);
     }
 }

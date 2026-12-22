@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Werft\Laravel;
 
+use Composer\Autoload\ClassLoader;
 use LogicException;
 use PhpParser\Node as Ast;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
-use Werft\Graph\Node;
-use Werft\Graph\Operation;
+use Werft\Graph\NodeInterface;
 
-/** Read a node signature without loading the PHP file or invoking attributes. */
 final readonly class NodeSource
 {
     public function __construct(public string $name, public string $source)
@@ -39,39 +39,52 @@ final readonly class NodeSource
         return ['name' => $this->name, 'revision' => $this->revision(), 'source' => $this->source];
     }
 
-    public function lint(): void
-    {
-        $php = (new PhpExecutableFinder)->find(false);
-        if (! $php) {
-            throw new \RuntimeException('PHP CLI is required for linting.');
-        }
-        $process = new Process([$php, '-n', '-l'], null, null, $this->source, 5);
-        $process->run();
-        if (! $process->isSuccessful()) {
-            throw new LogicException(trim($process->getOutput().$process->getErrorOutput()));
-        }
-    }
-
-    public function operation(): Operation
+    /** @return array{type:string,spec:array<string,mixed>} */
+    public function inspect(): array
     {
         $class = $this->declaration();
-        $node = $this->metadata($class);
-        $operation = $this->signature($class, $node);
-        if (! mb_check_encoding($operation->spec(), 'UTF-8')) {
-            throw new LogicException('Node metadata and defaults must be valid UTF-8.');
+        $php = (new PhpExecutableFinder)->find(false);
+        if (! $php) {
+            throw new \RuntimeException('PHP CLI is required to inspect nodes.');
         }
+        $file = tempnam(sys_get_temp_dir(), 'werft-');
+        if (! $file) {
+            throw new \RuntimeException('Cannot allocate temporary node file');
+        }
+        try {
+            if (file_put_contents($file, $this->source) !== strlen($this->source)) {
+                throw new \RuntimeException('Cannot stage node file');
+            }
+            $autoload = dirname((new \ReflectionClass(ClassLoader::class))->getFileName(), 2).'/autoload.php';
+            $process = new Process([$php, '-d', 'memory_limit=128M', '-d', 'display_errors=stderr', __DIR__.'/../resources/inspect.php', $autoload, $file, $class], timeout: 5);
+            try {
+                $process->run();
+            } catch (ProcessTimedOutException) {
+                throw new LogicException('Schema inspection exceeded five seconds.');
+            }
+            if (! $process->isSuccessful() || $process->getErrorOutput() !== '') {
+                throw new LogicException(trim($process->getErrorOutput()) ?: 'Schema inspection failed.');
+            }
+            $result = json_decode($process->getOutput(), true, 64, JSON_THROW_ON_ERROR);
+            if (! is_string($result['type'] ?? null) || ! is_array($result['spec'] ?? null)) {
+                throw new LogicException('Expected a node schema.');
+            }
 
-        return $operation;
+            return $result;
+        } finally {
+            unlink($file);
+        }
     }
 
-    private function declaration(): Stmt\Class_
+    /** @return class-string<NodeInterface> */
+    public function declaration(): string
     {
         static $parser;
         $parser ??= (new ParserFactory)->createForHostVersion();
         $stmts = (new NodeTraverser(new NameResolver))->traverse($parser->parse($this->source) ?? []);
         $strict = $stmts[0] ?? null;
         $ns = $stmts[1] ?? null;
-        if (count($stmts) !== 2 || ! $strict instanceof Stmt\Declare_ || $strict->stmts !== null || count($strict->declares) !== 1 || $strict->declares[0]->key->name !== 'strict_types' || $this->literal($strict->declares[0]->value) !== 1 || ! $ns instanceof Stmt\Namespace_ || $ns->name?->toString() !== 'Werft\Nodes') {
+        if (count($stmts) !== 2 || ! $strict instanceof Stmt\Declare_ || $strict->stmts !== null || count($strict->declares) !== 1 || $strict->declares[0]->key->name !== 'strict_types' || ! $strict->declares[0]->value instanceof Ast\Scalar\Int_ || $strict->declares[0]->value->value !== 1 || ! $ns instanceof Stmt\Namespace_ || $ns->name?->toString() !== 'Werft\Nodes') {
             throw new LogicException('Keep declare(strict_types=1) and namespace Werft\Nodes.');
         }
         $class = null;
@@ -79,8 +92,8 @@ final readonly class NodeSource
             if ($stmt instanceof Stmt\Use_ || $stmt instanceof Stmt\GroupUse || $stmt instanceof Stmt\Nop) {
                 continue;
             }
-            if (! $stmt instanceof Stmt\Class_ || $class !== null || $stmt->name?->name !== $this->name || ! $stmt->isFinal() || $stmt->extends || $stmt->implements) {
-                throw new LogicException('Expected a single final class '.$this->name.' with no top-level code.');
+            if (! $stmt instanceof Stmt\Class_ || $class !== null || $stmt->name?->name !== $this->name || ! $stmt->isFinal() || $stmt->extends || count($stmt->implements) !== 1 || $stmt->implements[0]->toString() !== NodeInterface::class) {
+                throw new LogicException('Expected a single final class '.$this->name.' implementing NodeInterface with no top-level code.');
             }
             $class = $stmt;
         }
@@ -97,62 +110,6 @@ final readonly class NodeSource
             throw new LogicException('The node constructor must be public.');
         }
 
-        return $class;
-    }
-
-    private function metadata(Stmt\Class_ $class): Node
-    {
-        if (count($class->attrGroups) !== 1 || count($class->attrGroups[0]->attrs) !== 1) {
-            throw new LogicException('Declare one #[Node] attribute.');
-        }
-        $attr = $class->attrGroups[0]->attrs[0];
-        if ($attr->name->toString() !== Node::class || count($attr->args) !== 3) {
-            throw new LogicException('Expected #[Node(id, title, category)].');
-        }
-        $args = [];
-        foreach ($attr->args as $arg) {
-            if ($arg->name || ! $arg->value instanceof Ast\Scalar\String_) {
-                throw new LogicException('Use three positional strings in #[Node].');
-            }
-            $args[] = $arg->value->value;
-        }
-
-        return new Node(...$args);
-    }
-
-    private function signature(Stmt\Class_ $class, Node $node): Operation
-    {
-        $method = $class->getMethod('__invoke');
-        if (! $method || ! $method->isPublic() || $method->isStatic() || ! $method->returnType instanceof Ast\Identifier) {
-            throw new LogicException('Define a public, typed __invoke method.');
-        }
-        $params = [];
-        $optional = false;
-        foreach ($method->params as $param) {
-            if (! $param->type instanceof Ast\Identifier || $param->byRef || $param->variadic || ! $param->var instanceof Ast\Expr\Variable || ! is_string($param->var->name)) {
-                throw new LogicException('Use typed, non-variadic parameters.');
-            }
-            if ($optional && ! $param->default) {
-                throw new LogicException('Place required inputs before controls with defaults.');
-            }
-            $optional = $param->default !== null;
-            $params[$param->var->name] = ['type' => $param->type->name, 'optional' => $optional, 'default' => $param->default ? $this->literal($param->default) : null];
-        }
-
-        return Operation::signature('Werft\\Nodes\\'.$this->name, $node, $params, $method->returnType->name);
-    }
-
-    private function literal(Ast\Expr $expr): string|bool|int
-    {
-        if ($expr instanceof Ast\Scalar\String_ || $expr instanceof Ast\Scalar\Int_) {
-            return $expr->value;
-        }
-        if ($expr instanceof Ast\Expr\UnaryMinus && $expr->expr instanceof Ast\Scalar\Int_) {
-            return -$expr->expr->value;
-        }
-        if ($expr instanceof Ast\Expr\ConstFetch && in_array(strtolower($expr->name->toString()), ['true', 'false'], true)) {
-            return strtolower($expr->name->toString()) === 'true';
-        }
-        throw new LogicException('Use a literal string, boolean or integer as the default.');
+        return 'Werft\\Nodes\\'.$this->name;
     }
 }

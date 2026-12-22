@@ -34,7 +34,9 @@ final class SourceStore
                 continue;
             }
             $file = $this->read($path->getBasename('.php'));
-            $op = $file->operation();
+            $class = $file->declaration();
+            require_once $this->path($file->name);
+            $op = Operation::describe($class);
             $registry->register($op);
             $this->files[$op->class] = $file;
         }
@@ -45,18 +47,6 @@ final class SourceStore
     public function sourceName(string $class): ?string
     {
         return $this->files[$class]->name ?? null;
-    }
-
-    public function load(string $class): void
-    {
-        $file = $this->files[$class] ?? null;
-        if (! $file || class_exists($class, false)) {
-            return;
-        }
-        if ($this->read($file->name)->revision() !== $file->revision()) {
-            abort(409, 'The node changed during execution.');
-        }
-        require_once $this->path($file->name);
     }
 
     private function root(): string
@@ -93,10 +83,9 @@ final class SourceStore
         return new NodeSource($name, File::get($path));
     }
 
-    public function save(NodeSource $file, ?string $revision): Operation
+    /** @return array{type:string,spec:array<string,mixed>} */
+    public function save(NodeSource $file, ?string $revision): array
     {
-        $candidate = $file->operation();
-        $file->lint();
         if (! $this->directory) {
             abort(403);
         }
@@ -113,17 +102,21 @@ final class SourceStore
                 abort(409, 'A node with this class name already exists. Choose another name.');
             }
             abort_if($previous?->revision() !== $revision, 409, 'The file changed on disk. Reload it before saving.');
-            if ($previous) {
-                $this->compatible($previous->operation(), $candidate);
-            }
+            $candidate = $file->inspect();
             $registry = $this->registry();
+            $existing = $registry->get($candidate['type']);
+            if ($previous && $existing?->class !== $previous->declaration()) {
+                throw new LogicException('Keep the node ID and version when editing a file.');
+            }
             if (! $previous) {
-                foreach ($this->files as $existing) {
-                    if (strcasecmp($existing->name, $file->name) === 0) {
+                foreach ($this->files as $other) {
+                    if (strcasecmp($other->name, $file->name) === 0) {
                         abort(409, 'This class name already exists.');
                     }
                 }
-                $registry->register($candidate);
+                if ($existing) {
+                    throw new LogicException('Duplicate node ID.');
+                }
             }
             File::replace($path, $file->source, 0640);
             if (function_exists('opcache_invalidate')) {
@@ -133,13 +126,6 @@ final class SourceStore
             return $candidate;
         } finally {
             fclose($lock);
-        }
-    }
-
-    private function compatible(Operation $old, Operation $new): void
-    {
-        if ($old->node->id !== $new->node->id || $old->output !== $new->output || $old->inputs != $new->inputs || array_diff_assoc(array_map('get_debug_type', $old->defaults), array_map('get_debug_type', $new->defaults))) {
-            throw new LogicException('Keep the node ID, sockets and existing control types. Create a new node for breaking changes.');
         }
     }
 }

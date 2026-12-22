@@ -4,17 +4,21 @@ declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
 use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase;
-use Werft\Graph\Node;
+use Werft\Graph;
 use Werft\Laravel\WerftServiceProvider;
 
-#[Node('greeting_v1', 'Greet', 'Host')]
-final class Greeting
+final class Greeting implements Graph\NodeInterface
 {
     public function __construct(private DateTimeImmutable $time) {}
 
-    public function __invoke(string $name = 'world'): string
+    public static function getSchema(): Graph\NodeSchemaInterface
     {
-        return $this->time->format('Y').': '.$name;
+        return Graph\NodeSchema::create('greeting', 'Greet', 'Host', controls: [new Graph\UI\TextInput('name', 'world')], outputs: [new Graph\Output('result', 'string')]);
+    }
+
+    public function execute(string $name): Graph\NodeResult
+    {
+        return Graph\NodeResult::create(['result' => $this->time->format('Y').': '.$name]);
     }
 }
 final class PackageTest extends TestCase
@@ -99,6 +103,6 @@ final class PackageTest extends TestCase
         $space['releases'][0]['description'] = 'changed';
         $this->putJson($path, $space, $headers)->assertStatus(422);
         $space['releases'] = [];
-        $this->putJson($path,$space,$headers)->assertStatus(422);
+        $this->putJson($path, $space, $headers)->assertStatus(422);
     }
 }
