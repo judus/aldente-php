@@ -40,6 +40,7 @@ Route::prefix($prefix)->name('werft.')->group(function () use ($middleware) {
         Route::get('workflows/{workflow}/schema', [WorkflowController::class, 'schema'])->whereUuid('workflow');
         Route::post('workflows/{workflow}/runs', [RunController::class, 'submit'])->whereUuid('workflow');
         Route::get('runs/{uuid}', [RunController::class, 'show'])->whereUuid('uuid');
+        Route::get('runs/{uuid}/events', [RunController::class, 'events'])->whereUuid('uuid');
         Route::get('runs/{uuid}/outputs', [RunController::class, 'outputs'])->whereUuid('uuid');
         Route::post('runs/{uuid}/{action}', [RunController::class, 'command'])->whereUuid('uuid')->whereIn('action', ['cancel', 'pause', 'resume', 'step']);
     });

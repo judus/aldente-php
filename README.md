@@ -8,7 +8,7 @@ Run `composer bundle` in the sibling standalone project to build both packages. 
 
 ```sh
 composer config repositories.werft artifact /absolute/path/to/standalone/dist
-composer require werft/graph-laravel:^0.6
+composer require werft/graph-laravel:^0.7
 php artisan werft:install
 ```
 
@@ -31,9 +31,9 @@ All paths are relative to the configured prefix. The web middleware group handle
 - GET /catalog returns the registered node specifications keyed by versioned ID.
 - GET /workspace returns a revision and workspace, both null before the first write.
 - PUT /workspace stores active, open, files and releases in one atomic replace. Send the previous revision in X-Werft-Revision after creation. HTTP 409 indicates stale state. Reload after exporting pending edits. Published versions are append-only.
-- POST /runs takes a format 1 graph and returns one record per unwired output with expanded node/output path, title and scalar value or preview. Invalid or incomplete graphs return HTTP 422. Runs are synchronous. A timeout does not imply rollback.
+- POST /runs queues a Studio snapshot. Send workflow UUID, name, document and optionally inputs, copies (1–20), next and breakpoints. Invalid or incomplete graphs return HTTP 422. GET /runs lists active runs and recent history. Select a run by UUID to inspect or control it.
 
-A private workspace stores current saved documents, recoverable drafts, open tabs and composition versions. The workspace payload is bounded at 4 MiB and individual workflows at 256 KiB. Explicit saves replace the prior saved document. Workflow storage has no shared editing, revision archive or worker queue. PHP source editing is configured separately.
+A private workspace stores current saved documents, recoverable drafts, open tabs and composition versions. The workspace payload is bounded at 4 MiB and individual workflows at 256 KiB. Explicit saves replace the prior saved document. Each queued run has its own immutable graph and input snapshot. Its node implementations are loaded when a worker starts that run. PHP source editing is configured separately.
 
 ## Source map
 
@@ -59,4 +59,32 @@ The adapter defines `Werft\Laravel\Exceptions\StudioException` as the common int
 
 Studio receives HTTP 422 for invalid workflows, exceeded output limits, `InvalidWorkspace` and `InvalidSource`. Syntax errors include a `line` when available. `SourceConflict` and stale workspace revisions produce HTTP 409.
 
-Node contract violations such as `InvalidNodeOutput`, host configuration errors, storage failures and corrupt stored workspaces reach Laravel's exception handler. Keep debug output disabled in production. `composer check` runs PHPStan at `max` across the adapter, its entry points and the PHPUnit suites.
+The worker reports node contract failures to Laravel and marks the run failed. Studio receives a generic error for internal failures. Keep debug output disabled in production. `composer check` runs PHPStan at `max` across the adapter, its entry points and the PHPUnit suites.
+
+## Workers and debugging
+
+Run `php artisan migrate` and supervise `php artisan werft:work` alongside the web application. The command launches each execution in a fresh CLI process and never retries a run automatically. The default Laravel authentication guard must be able to reload the user by ID. Nodes run as that user without the original HTTP request. Enforce business permissions in the node or service.
+
+Each worker processes one run at a time, including while paused. Start additional workers for concurrency. Jobs with Queue next take priority, then submissions run in insertion order. Pausing or cancellation is cooperative at node boundaries. Neither can interrupt a blocking call or undo side effects. Before a write, arm a breakpoint on its input producer or choose Pause before execution on the writer.
+
+The worker retains native PHP objects in memory. Restarting the process loses suspended state. The supervisor marks overdue runs failed. The defaults are 900 seconds per pause, 3600 seconds per process including pauses and 24 hours of terminal run history. Configure `pause_seconds`, `run_seconds` and `retention_hours` under `werft`. Inspection data clears on resume and snapshots clear on termination. The database stores snapshots, inspections and explicit results encrypted with the application key.
+
+`Preview text` displays a private inline value. `Output text` publishes text in the run results. Both pass the original text on. `Save text` writes a private UUID-named file under `werft/results/` on the local disk and returns its path. Saved files have a separate lifecycle from the queue.
+
+## Remote API
+
+In a host app define the `werft.issueKey` gate for trusted workflow owners. In Studio save a workflow, open **Workflow interface**, expose public fields and save again. Create a key and copy it immediately. Creating a replacement invalidates the previous key. The key grants access to the latest saved version of that workflow and the runs submitted under that key. It cannot edit source, read private previews, inspect node values or submit arbitrary graph documents. Use HTTPS and keep keys on the calling server.
+
+The routes below are relative to `/werft/api` with the default prefix. Send `Authorization: Bearer <key>` and `Accept: application/json`. POST bodies use JSON.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/workflows` | Discover the authorized workflow ID |
+| GET | `/workflows/{id}/schema` | Read public fields, types, defaults and control constraints |
+| POST | `/workflows/{id}/runs` | Submit `{"inputs":{"message":"Hello"}}` and receive HTTP 202 with the run ID |
+| GET | `/runs/{id}` | Read status, progress, errors and published results |
+| GET | `/runs/{id}/outputs` | Read the result list, keyed by each record's `id` |
+| GET | `/runs/{id}/events` | Stream `run` status events with `Accept: text/event-stream`. Reconnect after 15 seconds or on resume |
+| POST | `/runs/{id}/pause`, `/resume`, `/step`, `/cancel` | Control this execution. An invalid transition returns 409 |
+
+Pass an empty object for a workflow with no external inputs. External input values are JSON scalars. Use native PHP object connections inside the workflow. A completed run may have zero published outputs. Poll until `completed`, `cancelled` or `failed`. A paused run waits for resume, step, cancellation or expiry. Every submission creates a distinct run, even if the previous client request timed out.

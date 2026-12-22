@@ -6,6 +6,7 @@ namespace Werft\Laravel\Execution;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Werft\Laravel\Exceptions\ResultStorageException;
 
 /**
  * @property Carbon $created_at
@@ -52,7 +53,7 @@ final class Run extends Model
         $next->fill($changes);
         $next->revision++;
 
-        return self::query()->whereKey($this->id)->where('revision', $this->revision)->update($next->getDirty()) === 1;
+        return self::query()->whereKey($this->id)->where('revision', $this->revision)->update(array_intersect_key($next->getAttributes(), $changes + ['revision' => true])) === 1;
     }
 
     /** @return array<string,mixed> */
@@ -62,14 +63,22 @@ final class Run extends Model
             'done' => $this->done, 'total' => $this->total, 'node' => $this->node, 'phase' => $this->phase, 'error' => $this->error, 'revision' => $this->revision, 'created' => $this->created_at->toISOString()];
     }
 
-    /** @return array<string,mixed> */
+    /** @return array{outputs:array<array-key,mixed>,...} */
     public function detail(bool $debug): array
     {
-        return $this->summary() + [
+        $outputs = $this->results !== null ? json_decode($this->results, false, 64, JSON_THROW_ON_ERROR) : [];
+        if (! is_array($outputs)) {
+            throw new ResultStorageException('Invalid result list');
+        }
+        if (! $debug) {
+            $outputs = array_values(array_filter($outputs, static fn (mixed $item) => $item instanceof \stdClass && ! ($item->preview ?? false)));
+        }
+
+        return [
             'breakpoints' => (object) ($debug ? $this->breakpoints : []),
             'inspection' => $debug && $this->inspection !== null ? json_decode($this->inspection, false, 64, JSON_THROW_ON_ERROR) : null,
-            'outputs' => $this->results !== null ? json_decode($this->results, false, 64, JSON_THROW_ON_ERROR) : [],
-        ];
+            'outputs' => $outputs,
+        ] + $this->summary();
     }
 
     /** @return array<string,mixed> */

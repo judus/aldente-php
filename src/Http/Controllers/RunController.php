@@ -7,6 +7,7 @@ namespace Werft\Laravel\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use stdClass;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Laravel\Execution\Run;
 use Werft\Laravel\Execution\RunQueue;
@@ -44,7 +45,7 @@ final class RunController
             $name = $body->name ?? null;
             $document = $body->document ?? null;
         }
-        $inputs = $body->inputs ?? new stdClass;
+        $inputs = property_exists($body, 'inputs') ? $body->inputs : new stdClass;
         $points = $body->breakpoints ?? new stdClass;
         $copies = $body->copies ?? 1;
         $next = $body->next ?? false;
@@ -73,6 +74,7 @@ final class RunController
     public function index(Request $request): JsonResponse
     {
         $query = Run::query()->where('owner', $request->attributes->getString('werft.owner'));
+        $query->select(['uuid', 'workflow', 'name', 'status', 'done', 'total', 'node', 'phase', 'error', 'revision', 'created_at']);
         $active = clone $query;
         $active->whereIn('status', Run::ACTIVE)->orderByDesc('priority')->orderBy('id');
         $query->whereNotIn('status', Run::ACTIVE)->orderByDesc('id')->limit(30);
@@ -89,6 +91,32 @@ final class RunController
     public function show(Request $request, string $uuid): JsonResponse
     {
         return response()->json($this->find($request, $uuid)->detail(! $request->attributes->has('werft.scope')));
+    }
+
+    /** Stream status changes only. Reconnect after 15 seconds or a pause. */
+    public function events(Request $request, string $uuid): StreamedResponse
+    {
+        $run = $this->find($request, $uuid);
+
+        return response()->stream(static function () use ($run): void {
+            $end = microtime(true) + 15;
+            $last = -1;
+            do {
+                if ($last !== $run->revision) {
+                    $last = $run->revision;
+                    echo "id: $last\nevent: run\ndata: ".json_encode($run->summary(), JSON_THROW_ON_ERROR)."\n\n";
+                    if (ob_get_level() > 0) {
+                        ob_flush();
+                    }
+                    flush();
+                }
+                if (! in_array($run->status, Run::ACTIVE, true) || $run->status === 'paused' || connection_aborted()) {
+                    break;
+                }
+                usleep(250000);
+                $run->refresh();
+            } while (microtime(true) < $end);
+        }, 200, ['Content-Type' => 'text/event-stream', 'X-Accel-Buffering' => 'no']);
     }
 
     public function outputs(Request $request, string $uuid): JsonResponse

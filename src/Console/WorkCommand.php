@@ -6,6 +6,7 @@ namespace Werft\Laravel\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Exception\RuntimeException;
 use Symfony\Component\Process\Process;
 use Werft\Laravel\Execution\Run;
@@ -27,7 +28,7 @@ final class WorkCommand extends Command
         $sweep = 0;
         for (; ;) {
             if (time() >= $sweep) {
-                Run::query()->where('deadline', '<', now())->update(Run::finish('failed', 'Worker deadline exceeded'));
+                Run::query()->where('deadline', '<', now())->update(Run::finish('failed', 'Worker deadline exceeded') + ['revision' => DB::raw('revision+1')]);
                 Run::query()->whereNotIn('status', Run::ACTIVE)->where('updated_at', '<', now()->subHours(Config::integer('werft.retention_hours')))->delete();
                 $sweep = time() + 30;
             }

@@ -6,6 +6,7 @@ namespace Werft\Laravel\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Werft\Graph\Catalog\Registry;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
@@ -35,7 +36,7 @@ final class StudioController
             throw new StudioConfigurationException('Expected a Studio entry script and styles');
         }
 
-        return view('werft::studio', ['entry' => $entry, 'editor' => $sources->canEdit()]);
+        return view('werft::studio', ['entry' => $entry, 'keys' => Gate::allows('werft.issueKey'), 'editor' => $sources->canEdit()]);
     }
 
     public function asset(string $file): BinaryFileResponse

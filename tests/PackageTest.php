@@ -6,12 +6,16 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Orchestra\Testbench\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Werft\Graph;
 use Werft\Laravel\Exceptions\WorkspaceStorageException;
+use Werft\Laravel\Execution\Run;
+use Werft\Laravel\Nodes\SaveText;
 use Werft\Laravel\Source\SourceStore;
 use Werft\Laravel\WerftServiceProvider;
 
@@ -114,6 +118,8 @@ final class PackageTest extends TestCase
         $path = "$base/api/workflows/$workflow";
         $this->getJson("$path/schema")->assertUnauthorized();
         $key = "$base/workflows/$workflow/key";
+        $this->postJson($key)->assertForbidden();
+        Gate::define('werft.issueKey', fn () => true);
         $token = $this->postJson($key)->assertCreated()->json('token');
         if (! is_string($token)) {
             self::fail('Missing token');
@@ -190,6 +196,36 @@ final class PackageTest extends TestCase
         } finally {
             File::deleteDirectory($root);
         }
+    }
+
+    public function test_cancelled_storage_is_never_executed_and_preview_is_private(): void
+    {
+        $this->asUser(1);
+        $disk = Storage::fake('local');
+        config(['werft.nodes' => [Graph\Nodes\Text::class, Graph\Nodes\PreviewText::class, SaveText::class]]);
+        $doc = $this->graph('text_v1');
+        $doc['root']['nodes'][0]['values'] = (object) ['text' => 'note'];
+        foreach (['b' => 'preview_text_v1', 'c' => 'save_text_v1'] as $id => $type) {
+            $doc['root']['nodes'][] = ['id' => $id, 'type' => $type, 'position' => ['x' => 0, 'y' => 0], 'values' => new stdClass];
+            $doc['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'result'], 'to' => ['node' => $id, 'port' => 'text']];
+        }
+        $url = '/internal/flows/runs';
+        $id = $this->postJson($url, ['workflow' => (string) Str::uuid(), 'name' => 'Write', 'document' => $doc, 'copies' => 2])->assertStatus(202)->json('id');
+        if (! is_string($id)) {
+            self::fail('Expected run ID');
+        }
+        $this->postJson("$url/$id/cancel")->assertJsonPath('status', 'cancelled');
+        $this->postJson("$url/$id/resume")->assertConflict();
+        Artisan::call('werft:work', ['--once' => true]);
+        Artisan::call('werft:work', ['--once' => true]);
+        $files = $disk->allFiles('werft/results');
+        self::assertCount(1, $files);
+        self::assertSame('note', $disk->get($files[0]));
+        $run = Run::query()->where('status', 'completed')->firstOrFail();
+        self::assertCount(1, $run->detail(true)['outputs']);
+        self::assertSame([], $run->detail(false)['outputs']);
+        self::assertNull($run->snapshot);
+        self::assertNull($run->inspection);
     }
 
     public function test_workspace_is_private_atomic_and_conflict_checked(): void

@@ -7,6 +7,7 @@ namespace Werft\Laravel\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Werft\Graph\Compilation\Compiler;
 use Werft\Laravel\Workspace\WorkspaceValidator;
 
@@ -54,6 +55,7 @@ final readonly class WorkflowController
 
             return response()->json(['revoked' => true]);
         }
+        Gate::authorize('werft.issueKey');
         $this->saved($request, $workflow);
         $token = bin2hex(random_bytes(32));
         DB::table('werft_keys')->updateOrInsert($where, ['actor' => $request->attributes->getString('werft.actor'), 'digest' => hash('sha256', $token)]);

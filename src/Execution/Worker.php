@@ -24,6 +24,9 @@ final class Worker
 
     private int $done = 0;
 
+    /** @var array<string,array{before:string,after:string}> */
+    private array $boundaries = [];
+
     /** @var list<array{id:string,title:string,value:scalar,preview:bool}> */
     private array $displays = [];
 
@@ -42,6 +45,7 @@ final class Worker
             return;
         }
         $id = $run->id;
+        $this->boundaries = $run->boundaries;
         try {
             if ($run->snapshot === null) {
                 throw new StudioConfigurationException('Missing run snapshot');
@@ -75,7 +79,7 @@ final class Worker
     private function finish(int $id, array $changes): void
     {
         do {
-            $run = Run::query()->findOrFail($id);
+            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints']);
             if (! in_array($run->status, Run::ACTIVE, true)) {
                 return;
             }
@@ -87,9 +91,9 @@ final class Worker
 
     private function matches(Run $run, string $node, string $phase): bool
     {
-        $boundaries = $run->boundaries;
+
         foreach ($run->breakpoints as $key => $armed) {
-            if ($phase === $armed && $boundaries[$key][$phase] === $node) {
+            if ($phase === $armed && $this->boundaries[$key][$phase] === $node) {
                 return true;
             }
         }
@@ -112,7 +116,7 @@ final class Worker
             }
         }
         do {
-            $run = Run::query()->findOrFail($id);
+            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints']);
             if (! in_array($run->status, ['running', 'pausing'], true)) {
                 throw new RunCancelled('Run stopped');
             }
@@ -128,7 +132,7 @@ final class Worker
         $until = microtime(true) + Config::integer('werft.pause_seconds');
         while (microtime(true) < $until) {
             usleep(150000);
-            $run = Run::query()->findOrFail($id);
+            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints']);
             if ($run->status === 'paused') {
                 continue;
             }

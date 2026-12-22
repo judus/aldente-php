@@ -8,6 +8,6 @@
 <link rel="stylesheet" href="{{ route('werft.asset', basename($css), false) }}">
 @endforeach
 </head><body style="margin:0;background:#10161e">
-<div id="root" @if($editor) data-source-editor @endif data-werft="{{ route('werft.studio', [], false) }}"></div>
+<div id="root" @if($keys) data-workflow-keys @endif @if($editor) data-source-editor @endif data-werft="{{ route('werft.studio', [], false) }}"></div>
 <script type="module" src="{{ route('werft.asset', basename($entry['file']), false) }}"></script>
 </body></html>
