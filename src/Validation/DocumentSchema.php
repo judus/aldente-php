@@ -6,6 +6,7 @@ namespace Werft\Graph\Validation;
 
 use JsonException;
 use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
 use stdClass;
 use Werft\Graph\Exceptions\SchemaLoadException;
@@ -39,6 +40,16 @@ final readonly class DocumentSchema
     {
         $error = $this->validator->validate($document, $this->schema)->error();
 
-        return $error ? (new ErrorFormatter)->formatErrorMessage($error) : null;
+        return $error ? self::diagnostic($error) : null;
+    }
+
+    public static function diagnostic(ValidationError $error): string
+    {
+        $format = new ErrorFormatter;
+        while (($child = $error->subErrors()[0] ?? null) instanceof ValidationError) {
+            $error = $child;
+        }
+
+        return $format->formatErrorKey($error).' '.$format->formatErrorMessage($error);
     }
 }

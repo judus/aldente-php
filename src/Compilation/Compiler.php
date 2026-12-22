@@ -18,7 +18,7 @@ use Werft\Graph\Validation\TextLength;
  *
  * @phpstan-type Endpoint object{node:string,port:string}
  * @phpstan-type Binding object{id:string,target:Endpoint}
- * @phpstan-type Block object{id:string,type:string,values:stdClass,onError?:bool,asType?:string,routes?:list<object{id:string,label:string,value:string}>}
+ * @phpstan-type Block object{id:string,type:string,values:stdClass,onError?:bool,asType?:string,routes?:list<object{id:string,label:string,value:string}>}&stdClass
  * @phpstan-type Scene object{nodes:list<Block>,cables:list<object{from:Endpoint,to:Endpoint}>}&stdClass
  * @phpstan-type Definition object{id:string,name:string,graph:Scene,inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>,publication?:object{family:string,version:int}}&stdClass
  * @phpstan-type Contract object{inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>}&stdClass
@@ -154,11 +154,11 @@ final class Compiler
             $children[$n->id] = $ports;
         }
         foreach ($graph->cables as $c) {
-            $a = $children[$c->from->node]['outputs'][$c->from->port] ?? throw new InvalidGraph('Unknown output');
-            $b = $children[$c->to->node]['inputs'][$c->to->port] ?? throw new InvalidGraph('Unknown input');
+            $a = $children[$c->from->node]['outputs'][$c->from->port] ?? throw new InvalidGraph("Unknown output {$c->from->node}.{$c->from->port}");
+            $b = $children[$c->to->node]['inputs'][$c->to->port] ?? throw new InvalidGraph("Unknown input {$c->to->node}.{$c->to->port}");
             $step = $this->steps[$b->id];
             if (isset($step->sources[$b->key])) {
-                throw new InvalidGraph('Incompatible or occupied input');
+                throw new InvalidGraph("Already connected input {$b->id}.{$b->key}");
             }
             $step->sources[$b->key] = $a;
             if ($a->key === 'onError') {
