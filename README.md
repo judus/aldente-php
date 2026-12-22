@@ -29,7 +29,9 @@ Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-
 
 ## PHP node editor
 
-For the first account using the local Artisan development server, open **Node library → New PHP node** or press Ctrl / Cmd K and choose **New PHP node**. Name the class, choose an editable text value or a text transform and open CodeMirror. Use **Save source** (Ctrl / Cmd S) and **Add to workflow**. Edit the file again using its library code button or right-click the node and choose **Edit PHP source**. The package's stock nodes and registered application classes are outside the editable directory.
+For the first account using the local Artisan development server, open **Node library → New PHP node** or press Ctrl / Cmd K and choose **New PHP node**. Name the class, choose Text value, Text transform or Controls and open CodeMirror. Use **Save source** (Ctrl / Cmd S) and **Add to workflow**. Edit the file again using its library code button or right-click the node and choose **Edit PHP source**. The package's stock nodes and registered application classes are outside the editable directory.
+
+The Controls starter shows a connectable text field, a reusable group with a dropdown, a slider and a knob, and two typed outputs. Define ports and widgets in getSchema(), then implement execute() with matching typed parameters. The graph-php README explains object sockets, execution context and previews. Schema inspection runs PHP during save and catalog discovery. Keep it side-effect free.
 
 Files are stored under `standalone/nodes/`. Set WERFT_NODE_DIRECTORY to an absolute private directory to change it. A saved node is available across this installation. Source changes are independent of workflow undo and affect every run using that type ID. The editor checks for external changes before saving. Reload Studio to pick up changes made in an IDE.
 
