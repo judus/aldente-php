@@ -19,7 +19,7 @@ Setup installs locked dependencies, builds the browser package and initializes t
 
 Open the node library or press Ctrl / Cmd K. Add Text and release its output cable on empty space to find compatible nodes. Run displays the terminal results. The inspector edits fields. Workflows, drafts and composition versions belong to the signed-in account. The browser poster demo remains independent.
 
-Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-node MyOperation` to extend the registry in this host. See the package README for signature rules. Register classes in config/werft.php, rebuild any configuration cache and reload Studio.
+Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-node MyOperation` to extend the registry in this host. See the package README for the authoring contract. Register classes in config/werft.php, rebuild any configuration cache and reload Studio.
 
 ## Verify and package
 
@@ -31,7 +31,7 @@ Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-
 
 For the first account using the local Artisan development server, open **Node library → New PHP node** or press Ctrl / Cmd K and choose **New PHP node**. Name the class, choose Text value, Text transform or Controls and open CodeMirror. Use **Save source** (Ctrl / Cmd S) and **Add to workflow**. Edit the file again using its library code button or right-click the node and choose **Edit PHP source**. The package's stock nodes and registered application classes are outside the editable directory.
 
-The Controls starter shows a connectable text field, a reusable group with a dropdown, a slider and a knob, and two typed outputs. Define ports and widgets in getSchema(), then implement execute() with matching typed parameters. The graph-php README explains object sockets, execution context and previews. Schema inspection runs PHP during save and catalog discovery. Keep it side-effect free.
+The Controls starter shows a connectable text field, a reusable group with a dropdown, a slider and a knob, and two typed outputs. Declare ports and controls in `getSchema(): NodeSchema`. Read their values through the typed getters on `$context` and return a plain array keyed by output name from `execute(ExecutionContextInterface $context): array`. The graph-php README explains object sockets, execution context and previews. Schema inspection runs PHP during save and catalog discovery. Keep it side-effect free.
 
 Files are stored under `standalone/nodes/`. Set WERFT_NODE_DIRECTORY to an absolute private directory to change it. A saved node is available across this installation. Source changes are independent of workflow undo and affect every run using that type ID. The editor checks for external changes before saving. Reload Studio to pick up changes made in an IDE.
 
