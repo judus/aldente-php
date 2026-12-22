@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -37,11 +38,12 @@ final class AccountController
             'password' => $setup ? ['required', 'string', 'min:12', 'max:72', 'confirmed'] : ['required', 'string'],
         ]);
         if ($setup) {
-            abort_if(strlen($fields['password']) > 72, 422, 'Password exceeds 72 bytes.');
+            $password = Arr::string($fields, 'password');
+            abort_if(strlen($password) > 72, 422, 'Password exceeds 72 bytes.');
             $user = new User;
             $user->setAttribute('id', 1);
             $user->setAttribute('email', $fields['email']);
-            $user->setAttribute('password', Hash::make($fields['password']));
+            $user->setAttribute('password', Hash::make($password));
             try {
                 $user->save();
             } catch (UniqueConstraintViolationException) {
