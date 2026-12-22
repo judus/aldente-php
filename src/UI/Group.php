@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
-final readonly class Group extends Row
+final readonly class Group extends Container
 {
     /** @param list<Element> $children */
     public function __construct(private string $label, array $children, private bool $collapsed = false)

@@ -19,7 +19,6 @@ final class Registry
 
     public function register(Operation $op): void
     {
-
         $id = $op->schema->type();
         if (isset($this->operations[$id])) {
             throw new \LogicException("Duplicate node $id");

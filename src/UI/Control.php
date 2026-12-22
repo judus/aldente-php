@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Werft\Graph\UI;
 
 use Werft\Graph\InvalidGraph;
-use Werft\Graph\Operation;
 use Werft\Graph\Signal;
+use Werft\Graph\TextLength;
 
 abstract readonly class Control implements Element
 {
@@ -46,7 +46,7 @@ abstract readonly class Control implements Element
 
     private function valid(mixed $value): bool
     {
-        return Signal::accepts($this->type, $value) && (! is_string($value) || Operation::length($value) <= 120) && $this->allows($value);
+        return Signal::accepts($this->type, $value) && (! is_string($value) || TextLength::utf16($value) <= 120) && $this->allows($value);
     }
 
     protected function allows(mixed $value): bool

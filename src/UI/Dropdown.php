@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
-use Werft\Graph\Operation;
+use Werft\Graph\TextLength;
 
 final readonly class Dropdown extends Control
 {
@@ -21,7 +21,7 @@ final readonly class Dropdown extends Control
 
     private static function validOption(mixed $key, mixed $label): bool
     {
-        return is_string($key) && $key !== '' && Operation::length($key) <= 120 && is_string($label) && trim($label) !== '';
+        return is_string($key) && $key !== '' && TextLength::utf16($key) <= 120 && is_string($label) && trim($label) !== '';
     }
 
     protected function allows(mixed $value): bool

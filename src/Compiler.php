@@ -45,7 +45,7 @@ final class Compiler
         }
         $this->definitions = $this->reached = [];
         foreach ($doc->definitions as $d) {
-            if (isset($this->definitions[$d->id]) || $this->registry->get($d->id) || ! $d->graph->nodes || trim($d->name) === '' || Operation::length($d->name) > 48) {
+            if (isset($this->definitions[$d->id]) || $this->registry->get($d->id) || ! $d->graph->nodes || trim($d->name) === '' || TextLength::utf16($d->name) > 48) {
                 throw new InvalidGraph('Invalid or duplicate composition');
             }
             $this->definitions[$d->id] = $d;

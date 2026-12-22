@@ -61,7 +61,18 @@ final readonly class Operation
         if (! $outputs) {
             throw new LogicException("Declare at least one output on $class");
         }
-        $method = $reflection->getMethod('execute');
+        $withContext = self::checkExecution($class, $reflection->getMethod('execute'), $arguments);
+        $op = new self($class, $schema, $inputs, $controls, $outputs, $withContext);
+        if (! mb_check_encoding($op->spec(), 'UTF-8')) {
+            throw new LogicException('Invalid UTF-8 in schema');
+        }
+
+        return $op;
+    }
+
+    /** @param array<string,string> $arguments */
+    private static function checkExecution(string $class, \ReflectionMethod $method, array $arguments): bool
+    {
         $return = $method->getReturnType();
         if (! $method->isPublic() || $method->isStatic() || $method->isVariadic() || $method->returnsReference() || ! $return instanceof ReflectionNamedType || $return->allowsNull() || ! is_a($return->getName(), NodeResultInterface::class, true)) {
             throw new LogicException("Declare public execute() returning NodeResultInterface on $class");
@@ -74,20 +85,17 @@ final readonly class Operation
                 $arguments[$name] = ExecutionContextInterface::class;
                 $withContext = true;
             }
-            if ($param->isPassedByReference() || $param->isOptional() || ! $type instanceof ReflectionNamedType || $type->allowsNull() || $type->getName() !== ($arguments[$name] ?? null)) {
-                throw new LogicException("Parameter $name of $class::execute must match its schema exactly");
+            $expected = $arguments[$name] ?? throw new LogicException("Undeclared argument $name on $class::execute");
+            if ($param->isPassedByReference() || $param->isOptional() || ! $type instanceof ReflectionNamedType || $type->allowsNull() || $type->getName() !== $expected) {
+                throw new LogicException("Expected required $expected \$$name on $class::execute");
             }
             unset($arguments[$name]);
         }
         if ($arguments) {
             throw new LogicException("Missing parameters on $class::execute: ".implode(', ', array_keys($arguments)));
         }
-        $op = new self($class, $schema, $inputs, $controls, $outputs, $withContext);
-        if (! mb_check_encoding($op->spec(), 'UTF-8')) {
-            throw new LogicException('Invalid UTF-8 in schema');
-        }
 
-        return $op;
+        return $withContext;
     }
 
     /** @param array<mixed> $items */
@@ -118,18 +126,16 @@ final readonly class Operation
         return $execute(...$args);
     }
 
-    public static function length(string $s): int
-    {
-        return intdiv(strlen(mb_convert_encoding($s, 'UTF-16LE', 'UTF-8')), 2);
-    }
-
     /** @return array<string,mixed> */
     public function spec(): array
     {
-        return ['title' => $this->schema->name(), 'category' => $this->schema->category(),
+        return [
+            'title' => $this->schema->name(),
+            'category' => $this->schema->category(),
             'inputs' => array_map(fn (Input $p) => $p->spec(), array_values($this->inputs)),
             'outputs' => array_map(fn (Output $p) => $p->spec(), array_values($this->outputs)),
             'controls' => array_map(fn (Control $c) => $c->spec(), array_values($this->controls)),
-            'layout' => array_map(fn (Element $e) => $e->layout(), $this->schema->controls())];
+            'layout' => array_map(fn (Element $e) => $e->layout(), $this->schema->controls()),
+        ];
     }
 }
