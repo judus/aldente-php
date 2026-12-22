@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }};
+
+use Werft\Graph\Node;
+
+#[Node('{{ id }}', '{{ title }}', 'Application')]
+final class {{ class }}
+{
+    public function __invoke(string $value): string
+    {
+        return $value;
+    }
+}
