@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;

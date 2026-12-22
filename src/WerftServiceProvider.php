@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Werft\Laravel;
 
 use Illuminate\Support\ServiceProvider;
-use Werft\Graph\Compiler;
-use Werft\Graph\Registry;
-use Werft\Graph\Runner;
+use Werft\Graph\Catalog\Registry;
+use Werft\Graph\Compilation\Compiler;
+use Werft\Graph\Execution\Runner;
+use Werft\Laravel\Console\InstallCommand;
+use Werft\Laravel\Console\MakeNodeCommand;
+use Werft\Laravel\Source\SourceStore;
 
 final class WerftServiceProvider extends ServiceProvider
 {

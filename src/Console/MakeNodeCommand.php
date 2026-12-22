@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Console;
 
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Support\Str;
@@ -17,7 +17,7 @@ final class MakeNodeCommand extends GeneratorCommand
 
     protected function getStub(): string
     {
-        return __DIR__.'/../resources/node.stub';
+        return __DIR__.'/../../resources/node.stub';
     }
 
     protected function getDefaultNamespace($rootNamespace): string

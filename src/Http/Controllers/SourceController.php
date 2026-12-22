@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PhpParser\Error;
+use Werft\Laravel\Source\NodeSource;
+use Werft\Laravel\Source\SourceStore;
 
 final readonly class SourceController
 {

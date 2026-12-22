@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-use Werft\Graph\Operation;
+use Werft\Graph\Catalog\Operation;
 
 // Run trusted schema code in a fresh class table, without constructing the node.
 require $argv[1];

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ee4fc20f541c5a18cba5f4954221ab85",
+    "content-hash": "62fd1bee91449c08085c85672fd18168",
     "packages": [
         {
             "name": "brick/math",
@@ -6235,11 +6235,11 @@
         },
         {
             "name": "werft/graph-php",
-            "version": "0.4.0",
+            "version": "0.5.0",
             "dist": {
                 "type": "path",
                 "url": "../graph-php",
-                "reference": "25270a4d4a3c7613898e3694b6def2a13a2674d1"
+                "reference": "9d826ed6b2a4d1696d3b6ca011850fe6f205deea"
             },
             "require": {
                 "ext-mbstring": "*",

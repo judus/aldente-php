@@ -1,10 +1,10 @@
 <?php
 
 declare(strict_types=1);
-use Werft\Graph\ChangeCase;
-use Werft\Graph\Join;
-use Werft\Graph\Length;
-use Werft\Graph\Text;
+use Werft\Graph\Nodes\ChangeCase;
+use Werft\Graph\Nodes\Join;
+use Werft\Graph\Nodes\Length;
+use Werft\Graph\Nodes\Text;
 
 return [
     'prefix' => 'werft',

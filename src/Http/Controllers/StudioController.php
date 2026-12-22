@@ -2,19 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Werft\Graph\InvalidGraph;
-use Werft\Graph\Registry;
-use Werft\Graph\Runner;
+use Werft\Graph\Catalog\Registry;
+use Werft\Graph\Execution\Runner;
+use Werft\Graph\Validation\InvalidGraph;
+use Werft\Laravel\Source\SourceStore;
 
 final class StudioController
 {
-    private const DIST = __DIR__.'/../resources/studio/';
+    private const DIST = __DIR__.'/../../../resources/studio/';
 
     public function index(SourceStore $sources): View
     {

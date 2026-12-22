@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Http\Controllers;
 
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Werft\Graph\InvalidGraph;
+use Werft\Graph\Validation\InvalidGraph;
+use Werft\Laravel\Workspace\WorkspaceValidator;
 
 final class WorkspaceController
 {

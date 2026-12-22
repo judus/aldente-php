@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Console;
 
 use Illuminate\Console\Command;
 
@@ -14,7 +14,7 @@ final class InstallCommand extends Command
 
     public function handle(): int
     {
-        if (! is_file(__DIR__.'/../resources/studio/.vite/manifest.json')) {
+        if (! is_file(__DIR__.'/../../resources/studio/.vite/manifest.json')) {
             $this->components->error('Werft Studio assets are missing. Install the bundled package or build the Studio assets.');
 
             return self::FAILURE;
@@ -24,6 +24,6 @@ final class InstallCommand extends Command
             return $status;
         }
 
-        return $this->call('migrate', ['--path' => [__DIR__.'/../database/migrations'], '--realpath' => true, '--force' => $this->option('force')]);
+        return $this->call('migrate', ['--path' => [__DIR__.'/../../database/migrations'], '--realpath' => true, '--force' => $this->option('force')]);
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Source;
 
 use Composer\Autoload\ClassLoader;
 use LogicException;
@@ -56,7 +56,7 @@ final readonly class NodeSource
                 throw new \RuntimeException('Cannot stage node file');
             }
             $autoload = dirname((new \ReflectionClass(ClassLoader::class))->getFileName(), 2).'/autoload.php';
-            $process = new Process([$php, '-d', 'memory_limit=128M', '-d', 'display_errors=stderr', __DIR__.'/../resources/inspect.php', $autoload, $file, $class], timeout: 5);
+            $process = new Process([$php, '-d', 'memory_limit=128M', '-d', 'display_errors=stderr', __DIR__.'/../../resources/inspect.php', $autoload, $file, $class], timeout: 5);
             try {
                 $process->run();
             } catch (ProcessTimedOutException) {

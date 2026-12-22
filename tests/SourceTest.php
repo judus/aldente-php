@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Gate;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use Werft\Graph\Operation;
+use Werft\Graph\Catalog\Operation;
 use Werft\Laravel\WerftServiceProvider;
 
 #[RunTestsInSeparateProcesses]

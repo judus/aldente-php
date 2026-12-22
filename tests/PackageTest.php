@@ -82,7 +82,7 @@ final class PackageTest extends TestCase
             $this->artisan('make:werft-node', ['name' => 'Messages/RelayMessage'])->assertSuccessful();
             $class = $namespace.'Werft\\Nodes\\Messages\\RelayMessage';
             require $root.'/Werft/Nodes/Messages/RelayMessage.php';
-            self::assertNull((new Graph\Registry(config('werft.nodes')))->get('relay_message_v1'));
+            self::assertNull((new Graph\Catalog\Registry(config('werft.nodes')))->get('relay_message_v1'));
             config(['werft.nodes' => [Greeting::class, $class]]);
             $this->getJson('/internal/flows/catalog')->assertOk()
                 ->assertJsonPath('relay_message_v1.title', 'Relay Message')

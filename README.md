@@ -8,7 +8,7 @@ Run `composer bundle` in the sibling standalone project to build both packages. 
 
 ```sh
 composer config repositories.werft artifact /absolute/path/to/standalone/dist
-composer require werft/graph-laravel:^0.4
+composer require werft/graph-laravel:^0.5
 php artisan werft:install
 ```
 
@@ -34,6 +34,10 @@ All paths are relative to the configured prefix. The web middleware group handle
 - POST /runs takes a format 1 graph and returns one record per unwired output with expanded node/output path, title and scalar value or preview. Invalid or incomplete graphs return HTTP 422. Runs are synchronous. A timeout does not imply rollback.
 
 A private workspace stores current saved documents, recoverable drafts, open tabs and composition versions. The workspace payload is bounded at 4 MiB and individual workflows at 256 KiB. Explicit saves replace the prior saved document. Workflow storage has no shared editing, revision archive or worker queue. PHP source editing is configured separately.
+
+## Source map
+
+Start at WerftServiceProvider in src/ for container bindings and package registration. Console contains Artisan commands. Http groups controllers and middleware, Source manages editable PHP files, and Workspace validates stored workflows and releases. The package routes live in routes/web.php.
 
 ## Development
 

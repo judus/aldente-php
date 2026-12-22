@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Source;
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use LogicException;
-use Werft\Graph\Operation;
-use Werft\Graph\Registry;
+use Werft\Graph\Catalog\Operation;
+use Werft\Graph\Catalog\Registry;
 
 final class SourceStore
 {

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel;
+namespace Werft\Laravel\Workspace;
 
 use Opis\JsonSchema\Validator;
 use stdClass;
-use Werft\Graph\Compiler;
-use Werft\Graph\InvalidGraph;
-use Werft\Graph\TextLength;
+use Werft\Graph\Compilation\Compiler;
+use Werft\Graph\Validation\InvalidGraph;
+use Werft\Graph\Validation\TextLength;
 
 final readonly class WorkspaceValidator
 {
@@ -16,7 +16,7 @@ final readonly class WorkspaceValidator
 
     public function check(mixed $space, ?stdClass $old): void
     {
-        $schema = json_decode(file_get_contents(__DIR__.'/../workspace.schema.json'), false, 64, JSON_THROW_ON_ERROR);
+        $schema = json_decode(file_get_contents(__DIR__.'/../../workspace.schema.json'), false, 64, JSON_THROW_ON_ERROR);
         if (! (new Validator)->validate($space, $schema)->isValid()) {
             throw new InvalidGraph('Invalid workspace record');
         }
