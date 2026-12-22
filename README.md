@@ -42,3 +42,9 @@ Only trusted code belongs here. Nodes execute with the application's permissions
 Start `php artisan werft:work` in a second terminal. Start more workers to let other runs advance while one is paused. The Queue arrow opens input overrides, copy count, priority and breakpoint options. Use the node pause icon to inspect the result after execution, or right-click for a stop before execution. Run queue lists live jobs and history across workflows.
 
 The first owner can issue and revoke a bearer key under Workflow interface for each saved workflow. Expose controls, open sockets and outputs there, then save. For example, a public input named `message` is sent as `{"inputs":{"message":"Hello"}}` to the copied endpoint. See graph-laravel/README.md for routes, retention and worker settings.
+
+## Keeping results
+
+Add **Save Text** anywhere a string is available. With PHP GD, **Save PNG** accepts a GdImage. Pick a filename such as `reports/today.txt` or `reports/<YYYY-MM-DD>-<UUID>.txt`. Reusing a path replaces the file. The footer warns before you queue. Download from **Saved files**, the node or run history.
+
+Workflow recovery defaults to **Off**. Choose **JSON sidecar** or, for PNG, **Embed in PNG** to include the graph and run inputs. Treat recovery files as private. Open a recovered draft from **Saved files** or import a downloaded workflow JSON or PNG.
