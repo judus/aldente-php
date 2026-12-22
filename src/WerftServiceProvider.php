@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Werft\Laravel;
+
+use Illuminate\Support\ServiceProvider;
+use Werft\Graph\Compiler;
+use Werft\Graph\Registry;
+use Werft\Graph\Runner;
+
+final class WerftServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../config/werft.php', 'werft');
+        $this->app->singleton(Registry::class, fn () => new Registry(config('werft.nodes')));
+        $this->app->bind(Runner::class, fn ($app) => new Runner($app->make(Compiler::class), fn (string $class) => $app->make($class)));
+    }
+
+    public function boot(): void
+    {
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'werft');
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+        $this->publishes([__DIR__.'/../config/werft.php' => config_path('werft.php')], 'werft-config');
+    }
+}

@@ -1,0 +1,131 @@
+{
+  "type": "object",
+  "properties": {
+    "active": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "open": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "modified": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "saved": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "draft": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "modified",
+          "favorite",
+          "saved",
+          "draft"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "releases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "published": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 500
+          },
+          "bundle": {
+            "type": "object"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "file",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "entry",
+          "published",
+          "category",
+          "description",
+          "bundle",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "active",
+    "open",
+    "files",
+    "releases"
+  ],
+  "additionalProperties": false
+}
