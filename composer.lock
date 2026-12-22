@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "39455cd8ed989b6d48c0c3c4b1b4d601",
+    "content-hash": "9a4af31a71f61ad032d3cff9829435c7",
     "packages": [
         {
             "name": "brick/math",
@@ -6235,17 +6235,17 @@
         },
         {
             "name": "werft/graph-laravel",
-            "version": "0.8.1",
+            "version": "0.9.0",
             "dist": {
                 "type": "path",
                 "url": "../graph-laravel",
-                "reference": "3d0b7bc662cdd5a52fc1fdc95ed74a5ab43fb8d0"
+                "reference": "eae9e93ee8ae05d7b2fca67c3c50abff94e48a67"
             },
             "require": {
                 "laravel/framework": "^13.0",
                 "nikic/php-parser": "^5.6",
                 "php": "^8.3",
-                "werft/graph-php": "^0.7"
+                "werft/graph-php": "^0.8"
             },
             "require-dev": {
                 "laravel/pint": "^1.24",
@@ -6286,11 +6286,11 @@
         },
         {
             "name": "werft/graph-php",
-            "version": "0.7.0",
+            "version": "0.8.0",
             "dist": {
                 "type": "path",
                 "url": "../graph-php",
-                "reference": "f66fbe1c6a7a3bed27eab37e78a5aa2acc88f9f4"
+                "reference": "365f8e7e4a74903c6b997ed27705b1b27edd8efd"
             },
             "require": {
                 "ext-mbstring": "*",

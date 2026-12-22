@@ -43,6 +43,15 @@ Start `php artisan werft:work` in a second terminal. Start more workers to let o
 
 The first owner can issue and revoke a bearer key under Workflow interface for each saved workflow. Expose controls, open sockets and outputs there, then save. For example, a public input named `message` is sent as `{"inputs":{"message":"Hello"}}` to the copied endpoint. See graph-laravel/README.md for routes, retention and worker settings.
 
+## Branches and errors
+
+Try **Text → If / Else**. Connect True to **Change case** and its result to input A of **Merge**. Connect False directly to B. Wire Merge to **Preview Text**. Toggle Condition or drive it with **Compare** and queue again. Studio dims skipped nodes. To keep a file write conditional, place **Save Text** on the selected path.
+
+- **Switch** forwards the value to the first exact string match or Default. **Map** looks up a string key and returns a string or the configured fallback. Use **Edit cases** or **Edit mapping**. Renaming a case keeps its cables.
+- **Merge** accepts exactly one active input. **Coalesce** picks the first active value in socket order. **Collect** outputs a PHP ValueList and a count. Edit the input rows to add, rename or reorder sockets. Connect every socket. With no active input, all three skip. Use **Join text** when you need both strings.
+- Right-click **Raise Error**, choose **Show onError**, and connect that socket to **Error Details**. Wire Message to **Preview Text**. Select **Break · All**, then queue and resume. The run finishes with `completed_with_errors`. Unplug the handler and queue again to see an unhandled failure. The exception selector applies to new runs.
+- **Log Error** writes the exception to the Laravel logger and forwards it. Connect **Fail Workflow** when a handled error should still stop the run. Treat exception messages and inputs as private.
+
 ## Keeping results
 
 Add **Save Text** anywhere a string is available. With PHP GD, **Save PNG** accepts a GdImage. Pick a filename such as `reports/today.txt` or `reports/<YYYY-MM-DD>-<UUID>.txt`. Reusing a path replaces the file. The footer warns before you queue. Download from **Saved files**, the node or run history.
