@@ -15,6 +15,8 @@ final class Step
     /** @var array<string,bool|int|float|string> */
     public array $values;
 
+    public bool $routesError = false;
+
     public function __construct(public readonly Operation $operation)
     {
         $this->values = array_map(fn (UI\Control $control) => $control->default, $operation->schema->controls);

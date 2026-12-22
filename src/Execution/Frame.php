@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werft\Graph\Execution;
 
 use Werft\Graph\Compilation\Step;
+use Werft\Graph\NodeError;
 
 /** An observation at a node boundary. The actual objects stay in this process. */
 final readonly class Frame
@@ -13,7 +14,7 @@ final readonly class Frame
      * @param  array<string,string|int|float|bool|object>  $inputs
      * @param  array<string,string|int|float|bool|object>|null  $outputs
      */
-    public function __construct(public string $id, public Step $step, public array $inputs, public ?array $outputs = null, public bool $skipped = false) {}
+    public function __construct(public string $id, public Step $step, public array $inputs, public ?array $outputs = null, public bool $skipped = false, public ?NodeError $error = null) {}
 
     /** @return array<string,array<string,scalar>> */
     public function inspect(): array
@@ -22,6 +23,16 @@ final readonly class Frame
         foreach ($this->inputs as $key => $value) {
             $side = isset($this->step->sources[$key]) || ! isset($this->step->operation->schema->controls[$key]) ? 'inputs' : 'controls';
             $result[$side][$key] = is_object($value) ? get_debug_type($value) : $value;
+        }
+        if ($this->error) {
+            $result['exception'] = [
+                'class' => $this->error->exceptionClass,
+                'code' => $this->error->code,
+                'route' => $this->step->routesError ? 'onError' : 'Unhandled',
+                'time' => $this->error->occurredAt->format(DATE_ATOM),
+            ];
+
+            return $result;
         }
         foreach ($this->outputs ?? [] as $key => $value) {
             $result['outputs'][$key] = $this->step->operation->schema->outputs[$key]->present($value, $this->id);

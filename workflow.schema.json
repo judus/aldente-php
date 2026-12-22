@@ -17,6 +17,7 @@
                 "type": "string",
                 "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"
               },
+              "onError": { "const": true },
               "position": {
                 "type": "object",
                 "properties": {

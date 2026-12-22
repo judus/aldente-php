@@ -69,8 +69,8 @@ final readonly class NodeSchema
             }
         }
         foreach ($outputs as $output) {
-            if (isset($out[$output->name])) {
-                throw new InvalidNodeSchema("Duplicate output $output->name on $id");
+            if ($output->name === 'onError' || isset($out[$output->name])) {
+                throw new InvalidNodeSchema("Reserved or duplicate output $output->name on $id");
             }
             $out[$output->name] = $output;
         }
@@ -103,6 +103,7 @@ final readonly class NodeSchema
     {
         return [
             'title' => $this->name,
+            'error' => (new Output('onError', NodeError::class, 'onError'))->spec(),
             'category' => $this->category,
             'inputs' => array_map(fn (Input $p) => $p->spec(), array_values($this->inputs)),
             'outputs' => array_map(fn (Output $p) => $p->spec(), array_values($this->outputs)),

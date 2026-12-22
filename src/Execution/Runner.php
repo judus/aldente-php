@@ -8,10 +8,12 @@ use Closure;
 use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Compilation\Plan;
 use Werft\Graph\ConditionalOutput;
+use Werft\Graph\Exceptions\GraphException;
 use Werft\Graph\Exceptions\InvalidNodeOutput;
 use Werft\Graph\Exceptions\InvalidRegistration;
 use Werft\Graph\Exceptions\OutputLimitExceeded;
 use Werft\Graph\InputPolicy;
+use Werft\Graph\NodeError;
 use Werft\Graph\NodeInterface;
 use Werft\Graph\Validation\Signal;
 
@@ -31,12 +33,16 @@ final readonly class Runner
         $values = $plan->bind($inputs);
         $cache = [];
         $remaining = 4194304;
+        $unhandled = [];
         foreach ($plan->steps as $id => $_) {
-            $cache[$id] = $this->evaluate((string) $id, $plan, $values, $cache, $remaining, $observe);
+            $cache[$id] = $this->evaluate((string) $id, $plan, $values, $cache, $remaining, $observe, $unhandled);
+        }
+        if ($unhandled) {
+            throw reset($unhandled)->exception;
         }
         $results = [];
         foreach ($plan->outputs as $name => $slot) {
-            if (! isset($cache[$slot->id][$slot->key])) {
+            if ($slot->key === 'onError' || ! isset($cache[$slot->id][$slot->key])) {
                 continue;
             }
             $port = $plan->steps[$slot->id]->operation->schema->outputs[$slot->key];
@@ -51,12 +57,13 @@ final readonly class Runner
     }
 
     /**
+     * @param  array<string,NodeError>  $unhandled
      * @param  array<string,array<string,string|int|float|bool|object>>  $bound
      * @param  array<string,array<string,string|int|float|bool|object>>  $cache
      * @param  Closure(Frame):void|null  $observe
      * @return array<string,string|int|float|bool|object>
      */
-    private function evaluate(string $id, Plan $plan, array $bound, array $cache, int &$remaining, ?Closure $observe): array
+    private function evaluate(string $id, Plan $plan, array $bound, array $cache, int &$remaining, ?Closure $observe, array &$unhandled): array
     {
         $step = $plan->steps[$id];
         $schema = $step->operation->schema;
@@ -84,6 +91,9 @@ final readonly class Runner
             if (! $source) {
                 continue;
             }
+            if ($source->key === 'onError') {
+                unset($unhandled[$source->id]);
+            }
             $value = $cache[$source->id][$source->key];
             $values[$key] = isset($schema->controls[$key]) ? $schema->controls[$key]->read($value, $id) : $value;
         }
@@ -95,7 +105,24 @@ final readonly class Runner
         if (! $node instanceof $class) {
             throw new InvalidRegistration("Resolver must provide $class");
         }
-        $outputs = $node->execute(new ExecutionContext($id, $values, array_keys($step->sources)));
+        $context = new ExecutionContext($id, $values, array_keys($step->sources));
+        try {
+            $outputs = $node->execute($context);
+        } catch (GraphException $error) {
+            throw $error;
+        } catch (\Exception $error) {
+            $failure = new NodeError($schema->type, $context, $error);
+            if ($observe) {
+                $observe(new Frame($id, $step, $values, [], error: $failure));
+            }
+            if (! $step->routesError) {
+                throw $error;
+            }
+            // A connected handler may itself be skipped by an inactive input.
+            $unhandled[$id] = $failure;
+
+            return ['onError' => $failure];
+        }
         foreach (array_diff_key($outputs, $schema->outputs) as $name => $_) {
             throw new InvalidNodeOutput($id, $name, 'Undeclared output');
         }

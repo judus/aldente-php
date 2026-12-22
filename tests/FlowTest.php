@@ -65,4 +65,27 @@ final class FlowTest extends TestCase
             }
         }
     }
+
+    public function test_error_is_a_live_object_and_disconnected_errors_fail(): void
+    {
+        $runner = $this->runner([Nodes\RaiseError::class, Nodes\ErrorDetails::class]);
+        $raise = $this->block('a', 'raise_error_v1', ['message' => 'secret']);
+        $raise->onError = true;
+        $doc = $this->doc([$raise, $this->block('b', 'error_details_v1')], [$this->wire('a', 'b', 'error', 'onError')], outputs: [$this->binding('details', 'b', 'exception')]);
+        $events = [];
+        $result = $runner->run($doc, [], static function (Frame $frame) use (&$events): void {
+            if ($frame->error) {
+                self::assertSame('secret', $frame->error->context->getString('message'));
+                self::assertSame('a', $frame->error->nodeId);
+                self::assertSame('onError', $frame->inspect()['exception']['route']);
+                $events[] = $frame->error;
+            }
+            if ($frame->id === 'b' && ! $frame->outputs) {
+                self::assertSame($events[0], $frame->inputs['error']);
+            }
+        });
+        self::assertSame([RuntimeException::class], array_column($result, 'value'));
+        $this->expectExceptionMessage('secret');
+        $runner->run($this->doc([$raise]));
+    }
 }

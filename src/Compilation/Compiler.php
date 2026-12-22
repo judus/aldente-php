@@ -9,6 +9,7 @@ use Werft\Graph\Catalog\Operation;
 use Werft\Graph\Catalog\Registry;
 use Werft\Graph\Exceptions\InvalidControl;
 use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Graph\NodeError;
 use Werft\Graph\Validation\DocumentSchema;
 use Werft\Graph\Validation\Signal;
 use Werft\Graph\Validation\TextLength;
@@ -18,7 +19,7 @@ use Werft\Graph\Validation\TextLength;
  *
  * @phpstan-type Endpoint object{node:string,port:string}
  * @phpstan-type Binding object{id:string,target:Endpoint}
- * @phpstan-type Block object{id:string,type:string,values:stdClass}
+ * @phpstan-type Block object{id:string,type:string,values:stdClass,onError?:bool}
  * @phpstan-type Scene object{nodes:list<Block>,cables:list<object{from:Endpoint,to:Endpoint}>}&stdClass
  * @phpstan-type Definition object{id:string,name:string,graph:Scene,inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>,publication?:object{family:string,version:int}}&stdClass
  * @phpstan-type Contract object{inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>}&stdClass
@@ -98,7 +99,7 @@ final class Compiler
     }
 
     /** @return Ports */
-    private function leaf(string $id, Operation $op): array
+    private function leaf(string $id, Operation $op, bool $onError): array
     {
         $this->steps[$id] = new Step($op);
         $ports = [];
@@ -106,6 +107,10 @@ final class Compiler
             foreach ($fields as $key => $field) {
                 $ports[$side][$key] = new Slot($id, $key, $field->type);
             }
+        }
+
+        if ($onError) {
+            $ports['outputs']['onError'] = new Slot($id, 'onError', NodeError::class);
         }
 
         return $ports;
@@ -132,8 +137,11 @@ final class Compiler
             $id = $prefix.$n->id;
             $op = $this->registry->get($n->type);
             if ($op) {
-                $ports = $this->leaf($id, $op);
+                $ports = $this->leaf($id, $op, $n->onError ?? false);
             } else {
+                if (isset($n->onError)) {
+                    throw new InvalidGraph('Expose an internal error socket on a composition');
+                }
                 $d = $this->definitions[$n->type] ?? throw new InvalidGraph("Unknown node type $n->type");
                 $ports = $this->expand($d->graph, $id.'/', $stack, $d);
             }
@@ -152,6 +160,9 @@ final class Compiler
                 throw new InvalidGraph('Incompatible or occupied input');
             }
             $step->sources[$b->key] = $a;
+            if ($a->key === 'onError') {
+                $this->steps[$a->id]->routesError = true;
+            }
             $edges[$c->from->node][] = $c->to->node;
         }
         $seen = [];
