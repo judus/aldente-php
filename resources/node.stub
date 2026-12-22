@@ -4,29 +4,25 @@ declare(strict_types=1);
 
 namespace {{ namespace }};
 
-use Werft\Graph\Input;
+use Werft\Graph\ExecutionContextInterface;
 use Werft\Graph\NodeInterface;
-use Werft\Graph\NodeResult;
-use Werft\Graph\NodeResultInterface;
 use Werft\Graph\NodeSchema;
-use Werft\Graph\NodeSchemaInterface;
 use Werft\Graph\Output;
+use Werft\Graph\UI\TextInput;
 
 final class {{ class }} implements NodeInterface
 {
-    public static function getSchema(): NodeSchemaInterface
+    public static function getSchema(): NodeSchema
     {
         return NodeSchema::create(
             id: '{{ id }}',
-            name: '{{ title }}',
-            category: 'Application',
-            inputs: [new Input('value', 'string')],
+            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],
             outputs: [new Output('result', 'string')],
         );
     }
 
-    public function execute(string $value): NodeResultInterface
+    public function execute(ExecutionContextInterface $context): array
     {
-        return NodeResult::create(['result' => $value]);
+        return ['result' => $context->getString('text')];
     }
 }

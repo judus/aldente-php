@@ -46,6 +46,6 @@ final class MakeNodeCommand extends GeneratorCommand
     {
         $class = class_basename($name);
 
-        return str_replace(['{{ id }}', '{{ title }}'], [Str::snake($class), Str::headline($class)], parent::replaceClass($stub, $name));
+        return str_replace('{{ id }}', Str::snake($class), parent::replaceClass($stub, $name));
     }
 }

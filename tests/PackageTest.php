@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase;
 use Werft\Graph;
@@ -11,14 +12,14 @@ final class Greeting implements Graph\NodeInterface
 {
     public function __construct(private DateTimeImmutable $time) {}
 
-    public static function getSchema(): Graph\NodeSchemaInterface
+    public static function getSchema(): Graph\NodeSchema
     {
         return Graph\NodeSchema::create('greeting', 'Greet', 'Host', controls: [new Graph\UI\TextInput('name', 'world')], outputs: [new Graph\Output('result', 'string')]);
     }
 
-    public function execute(string $name): Graph\NodeResult
+    public function execute(Graph\ExecutionContextInterface $context): array
     {
-        return Graph\NodeResult::create(['result' => $this->time->format('Y').': '.$name]);
+        return ['result' => $this->time->format('Y').': '.$context->getString('name')];
     }
 }
 final class PackageTest extends TestCase
@@ -69,6 +70,33 @@ final class PackageTest extends TestCase
         $this->postJson('/internal/flows/runs', $this->graph())->assertOk()->assertJsonPath('0.value', '2026:   Werft  ');
         $this->postJson('/internal/flows/runs', ['format' => 1])->assertStatus(422);
         $this->getJson('/werft/catalog')->assertNotFound();
+    }
+
+    public function test_artisan_node_runs_with_a_handwritten_node_after_registration(): void
+    {
+        $this->asUser(1);
+        $root = sys_get_temp_dir().'/werft-generator-'.Str::uuid();
+        $namespace = $this->app->getNamespace();
+        $this->app->useAppPath($root);
+        try {
+            $this->artisan('make:werft-node', ['name' => 'Messages/RelayMessage'])->assertSuccessful();
+            $class = $namespace.'Werft\\Nodes\\Messages\\RelayMessage';
+            require $root.'/Werft/Nodes/Messages/RelayMessage.php';
+            self::assertNull((new Graph\Registry(config('werft.nodes')))->get('relay_message_v1'));
+            config(['werft.nodes' => [Greeting::class, $class]]);
+            $this->getJson('/internal/flows/catalog')->assertOk()
+                ->assertJsonPath('relay_message_v1.title', 'Relay Message')
+                ->assertJsonPath('relay_message_v1.category', 'Custom');
+            $doc = $this->graph();
+            $doc['root']['nodes'][] = ['type' => 'relay_message_v1', 'id' => 'b', 'position' => ['x' => 300, 'y' => 0], 'values' => (object) []];
+            $doc['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'result'], 'to' => ['node' => 'b', 'port' => 'text']];
+            $this->postJson('/internal/flows/runs', $doc)->assertOk()->assertJsonCount(1)
+                ->assertJsonPath('0.id', 'b/result')->assertJsonPath('0.value', '2026:   Werft  ');
+            $doc['root']['cables'] = [];
+            $this->postJson('/internal/flows/runs', $doc)->assertOk()->assertJsonPath('1.value', 'Hello Werft');
+        } finally {
+            File::deleteDirectory($root);
+        }
     }
 
     public function test_workspace_is_private_atomic_and_conflict_checked(): void

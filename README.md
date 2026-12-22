@@ -8,7 +8,7 @@ Run `composer bundle` in the sibling standalone project to build both packages. 
 
 ```sh
 composer config repositories.werft artifact /absolute/path/to/standalone/dist
-composer require werft/graph-laravel:^0.3
+composer require werft/graph-laravel:^0.4
 php artisan werft:install
 ```
 
@@ -18,7 +18,9 @@ Open /werft after signing in. Configure a nonempty route prefix, middleware and 
 
 ## Define nodes
 
-Run `php artisan make:werft-node Orders/CalculateDiscount` and register the generated class in the nodes list. Edit the source in app/Werft/Nodes. Constructor dependencies are resolved through Laravel. Implement NodeInterface with a pure static getSchema() and a typed execute() method returning NodeResultInterface. The graph-php README contains a complete example. Declare input sockets, controls and named outputs explicitly. Use Composer-autoloaded classes to share UI factories or domain objects between nodes. Each argument must match the schema by name and type. Only ExecutionContextInterface $context is injected into execute. The framework validates all graph structure and literals before execution and each computed value before the receiving node runs. Keep authorization and business rules in the handler.
+Run `php artisan make:werft-node Orders/CalculateDiscount` and edit the class under app/Werft/Nodes. Register it explicitly in the nodes list in config/werft.php. Laravel resolves constructor dependencies. Only register classes trusted to run for authorized users.
+
+Implement `NodeInterface` with a pure static `getSchema(): NodeSchema` and `execute(ExecutionContextInterface $context): array`. The schema declares input sockets, controls and outputs. Read validated values with typed getters such as `$context->getString('text')` and return an array keyed by output name. The generated field can be edited locally or wired to a string output. The graph-php README covers reusable UI factories, object sockets and terminal previews. The framework validates graph structure and literals before execution and each computed value before the receiving node runs. Keep authorization and business rules in the handler.
 
 Use snake_case IDs and a positive version. Studio keys combine both (for example, repeat_text_v1). Changing the schema may invalidate saved workflows or published compositions. Refresh Studio after changing the catalog outside the editor.
 

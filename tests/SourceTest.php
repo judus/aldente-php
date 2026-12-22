@@ -23,11 +23,12 @@ namespace Werft\Nodes;
 use Werft\Graph;
 
 final class MyText implements Graph\NodeInterface {
-    public static function getSchema():Graph\NodeSchemaInterface{
-        return Graph\NodeSchema::create('my_text','My text','Custom',controls:[new Graph\UI\TextInput('value','hello'),new Graph\UI\Toggle('upper',true)],outputs:[new Graph\Output('result','string')]);
+    public static function getSchema():Graph\NodeSchema{
+        return Graph\NodeSchema::create('my_text',controls:[new Graph\UI\TextInput('value','hello'),new Graph\UI\Toggle('upper',true)],outputs:[new Graph\Output('result','string')]);
     }
-    public function execute(string $value,bool $upper):Graph\NodeResult {
-        return Graph\NodeResult::create(['result'=>$upper?strtoupper($value):$value]);
+    public function execute(Graph\ExecutionContextInterface $context):array {
+        $value = $context->getString('value');
+        return ['result'=>$context->getBool('upper') ? strtoupper($value) : $value];
     }
 }
 
@@ -72,7 +73,7 @@ NODE;
         $this->getJson(self::URL)->assertJsonPath('source', self::CODE);
         $this->putJson(self::URL, ['revision' => null, 'source' => self::CODE])->assertConflict();
         $this->putJson(self::URL, ['revision' => $revision, 'source' => str_replace('return', 'return +;', self::CODE)])->assertStatus(422)->assertJsonStructure(['message', 'line']);
-        foreach (['my_text' => 'other', 'string $value' => 'int $value', 'MyText' => 'Other', 'final class' => 'echo 1; final class', 'execute' => 'process', 'new Graph\UI\Toggle' => 'new Graph\UI\Missing'] as $a => $b) {
+        foreach (['my_text' => 'other', 'Graph\ExecutionContextInterface $context' => 'string $context', '):array' => '):string', 'MyText' => 'Other', 'final class' => 'echo 1; final class', 'execute' => 'process', 'new Graph\UI\Toggle' => 'new Graph\UI\Missing'] as $a => $b) {
             $this->putJson(self::URL, ['revision' => $revision, 'source' => str_replace($a, $b, self::CODE)])->assertStatus(422);
         }
         self::assertSame(self::CODE, file_get_contents($path));
@@ -92,6 +93,6 @@ NODE;
         self::assertTrue(class_exists('Werft\Nodes\MyText', false));
         $this->postJson('/werft/runs', ['format' => 1, 'definitions' => [], 'root' => ['nodes' => [['type' => 'my_text_v1', 'id' => 'a', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) []]], 'cables' => []]])->assertOk()->assertJsonPath('0.value', 'HELLO');
         $native = Operation::describe('Werft\Nodes\MyText');
-        self::assertSame($native->spec() + ['source' => 'MyText'], $catalog->json('my_text_v1'));
+        self::assertSame($native->schema->spec() + ['source' => 'MyText'], $catalog->json('my_text_v1'));
     }
 }
