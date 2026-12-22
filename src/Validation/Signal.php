@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Werft\Graph\Validation;
 
 use Werft\Graph\Exceptions\InvalidNodeSchema;
+use Werft\Graph\TypeVariable;
 
 final class Signal
 {
-    private const SCALARS = ['int', 'float', 'bool', 'string'];
+    public const SCALARS = ['int', 'float', 'bool', 'string'];
 
     public static function checkName(string $name, string $label): void
     {
@@ -27,7 +28,7 @@ final class Signal
     /** @return list<string> */
     public static function targets(string $type): array
     {
-        if (in_array($type, self::SCALARS, true)) {
+        if ($type === TypeVariable::T->value || in_array($type, self::SCALARS, true)) {
             return [$type];
         }
 

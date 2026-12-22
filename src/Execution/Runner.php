@@ -37,15 +37,12 @@ final readonly class Runner
         foreach ($plan->steps as $id => $_) {
             $cache[$id] = $this->evaluate((string) $id, $plan, $values, $cache, $remaining, $observe, $unhandled);
         }
-        if ($unhandled) {
-            throw reset($unhandled)->exception;
-        }
         $results = [];
         foreach ($plan->outputs as $name => $slot) {
-            if ($slot->key === 'onError' || ! isset($cache[$slot->id][$slot->key])) {
+            if (! isset($cache[$slot->id][$slot->key])) {
                 continue;
             }
-            $port = $plan->steps[$slot->id]->operation->schema->outputs[$slot->key];
+            $port = $plan->steps[$slot->id]->outputs[$slot->key];
             $value = $port->present($cache[$slot->id][$slot->key], $slot->id);
             if (is_string($value) && $value !== $cache[$slot->id][$slot->key] && ($remaining -= strlen($value)) < 0) {
                 throw new OutputLimitExceeded($slot->id, $slot->key);
@@ -57,7 +54,7 @@ final readonly class Runner
     }
 
     /**
-     * @param  array<string,NodeError>  $unhandled
+     * @param  array<string,array{remaining:int,error:NodeError}>  $unhandled
      * @param  array<string,array<string,string|int|float|bool|object>>  $bound
      * @param  array<string,array<string,string|int|float|bool|object>>  $cache
      * @param  Closure(Frame):void|null  $observe
@@ -67,21 +64,36 @@ final readonly class Runner
     {
         $step = $plan->steps[$id];
         $schema = $step->operation->schema;
-        $values = $bound[$id];
+        $defaults = $bound[$id];
+        $values = [];
         // In dependency order every source has finished. An omitted key is
         // inactive, even when the connected control has a default.
         $active = [];
-        foreach ($schema->inputs as $key => $_) {
+        foreach ($step->inputs as $key => $_) {
             $source = $step->sources[$key] ?? null;
             if (! $source || isset($cache[$source->id][$source->key])) {
                 $active[] = $key;
             } else {
-                unset($values[$key]);
+                unset($defaults[$key]);
             }
         }
-        if ($schema->inputPolicy === InputPolicy::Any ? ! $active : count($active) !== count($schema->inputs)) {
+        if ($schema->inputPolicy === InputPolicy::Any ? ! $active : count($active) !== count($step->inputs)) {
             if ($observe) {
                 $observe(new Frame($id, $step, [], [], skipped: true));
+            }
+
+            // Fail as soon as the last possible handler is skipped.
+            foreach ($step->sources as $source) {
+                if ($source->key !== 'onError' || ! isset($unhandled[$source->id])) {
+                    continue;
+                }
+                if (--$unhandled[$source->id]['remaining'] === 0) {
+                    $failure = $unhandled[$source->id]['error'];
+                    if ($observe) {
+                        $observe(new Frame($source->id, $plan->steps[$source->id], $failure->context->values(), error: $failure, unconsumed: true));
+                    }
+                    throw $failure->exception;
+                }
             }
 
             return [];
@@ -89,6 +101,8 @@ final readonly class Runner
         foreach ($active as $key) {
             $source = $step->sources[$key] ?? null;
             if (! $source) {
+                $values[$key] = $defaults[$key];
+
                 continue;
             }
             if ($source->key === 'onError') {
@@ -97,6 +111,7 @@ final readonly class Runner
             $value = $cache[$source->id][$source->key];
             $values[$key] = isset($schema->controls[$key]) ? $schema->controls[$key]->read($value, $id) : $value;
         }
+        $values += $defaults;
         if ($observe) {
             $observe(new Frame($id, $step, $values));
         }
@@ -105,7 +120,7 @@ final readonly class Runner
         if (! $node instanceof $class) {
             throw new InvalidRegistration("Resolver must provide $class");
         }
-        $context = new ExecutionContext($id, $values, array_keys($step->sources));
+        $context = new ExecutionContext($id, $values, array_keys($step->sources), $step->routes);
         try {
             $outputs = $node->execute($context);
         } catch (GraphException $error) {
@@ -115,19 +130,19 @@ final readonly class Runner
             if ($observe) {
                 $observe(new Frame($id, $step, $values, [], error: $failure));
             }
-            if (! $step->routesError) {
+            if ($step->errorConsumers === 0) {
                 throw $error;
             }
             // A connected handler may itself be skipped by an inactive input.
-            $unhandled[$id] = $failure;
+            $unhandled[$id] = ['remaining' => $step->errorConsumers, 'error' => $failure];
 
             return ['onError' => $failure];
         }
-        foreach (array_diff_key($outputs, $schema->outputs) as $name => $_) {
+        foreach (array_diff_key($outputs, $step->outputs) as $name => $_) {
             throw new InvalidNodeOutput($id, $name, 'Undeclared output');
         }
         $groups = [];
-        foreach ($schema->outputs as $key => $port) {
+        foreach ($step->outputs as $key => $port) {
             if ($port instanceof ConditionalOutput) {
                 if ($port->group !== null) {
                     $groups[$port->group] = ($groups[$port->group] ?? 0) + (int) array_key_exists($key, $outputs);
@@ -136,8 +151,9 @@ final readonly class Runner
                     continue;
                 }
             }
-            if (! Signal::accepts($port->type, $outputs[$key] ?? null)) {
-                throw new InvalidNodeOutput($id, $key, "Expected $port->type");
+            $type = $step->type($port->type);
+            if (! Signal::accepts($type, $outputs[$key] ?? null)) {
+                throw new InvalidNodeOutput($id, $key, "Expected $type");
             }
             $value = $outputs[$key];
             if (is_string($value) && ($remaining -= strlen($value)) < 0) {

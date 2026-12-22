@@ -25,6 +25,7 @@ final readonly class NodeSchema
         public array $outputs,
         private array $layout,
         public InputPolicy $inputPolicy,
+        public ?Routing $routing,
     ) {}
 
     /**
@@ -41,6 +42,7 @@ final readonly class NodeSchema
         array $outputs = [],
         int $version = 1,
         InputPolicy $inputPolicy = InputPolicy::All,
+        ?Routing $routing = null,
     ): self {
         $name ??= ucwords(str_replace('_', ' ', $id));
         if (! preg_match('/^[a-z][a-z0-9_]{0,55}$/D', $id) || $version < 1 || $version > 999999 || trim($name) === '' || trim($category) === '') {
@@ -75,7 +77,14 @@ final readonly class NodeSchema
             $out[$output->name] = $output;
         }
 
-        $schema = new self($id.'_v'.$version, $name, $category, $in, $fields, $out, $controls, $inputPolicy);
+        $generic = $routing === Routing::Inputs || array_filter($in, static fn (Input $p) => $p->type === TypeVariable::T->value);
+        if (! $generic && ($routing === Routing::Cases || array_filter($out, static fn (Output $p) => $p->type === TypeVariable::T->value))) {
+            throw new InvalidNodeSchema('Generic outputs require a generic input');
+        }
+        if ($inputPolicy === InputPolicy::Any && ! $in && $routing !== Routing::Inputs) {
+            throw new InvalidNodeSchema('Any requires inputs');
+        }
+        $schema = new self($id.'_v'.$version, $name, $category, $in, $fields, $out, $controls, $inputPolicy, $routing);
         try {
             json_encode($schema->spec(), JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
@@ -103,6 +112,7 @@ final readonly class NodeSchema
     {
         return [
             'title' => $this->name,
+            'routing' => $this->routing ? ['kind' => $this->routing->value, 'rows' => $this->routing->defaults()] : null,
             'error' => (new Output('onError', NodeError::class, 'onError'))->spec(),
             'category' => $this->category,
             'inputs' => array_map(fn (Input $p) => $p->spec(), array_values($this->inputs)),

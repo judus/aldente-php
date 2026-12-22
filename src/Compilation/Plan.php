@@ -6,6 +6,7 @@ namespace Werft\Graph\Compilation;
 
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Graph\Exceptions\MissingInput;
+use Werft\Graph\TypeVariable;
 use Werft\Graph\Validation\Signal;
 
 /** @phpstan-import-type Ports from Compiler */
@@ -33,6 +34,14 @@ final readonly class Plan
         foreach ($steps as $id => $_) {
             self::schedule((string) $id, $steps, $ordered);
         }
+        foreach ($ordered as $step) {
+            $step->resolve($ordered);
+        }
+        foreach ($ports as $side => $bindings) {
+            foreach ($bindings as $name => $slot) {
+                $ports[$side][$name] = new Slot($slot->id, $slot->key, $ordered[$slot->id]->type($slot->type));
+            }
+        }
         $this->steps = $ordered;
         $boundaries = [];
         foreach ($ordered as $id => $_) {
@@ -51,6 +60,10 @@ final readonly class Plan
                     throw new InvalidGraph('Use a public name beginning with a letter, followed by letters, digits or underscores');
                 }
                 if ($side === 'outputs') {
+                    if ($slot->key === 'onError') {
+                        throw new InvalidGraph('Route onError through a handler before publishing a result');
+                    }
+
                     continue;
                 }
                 if (isset($inputs[$name]) || isset($used[$slot->id][$slot->key]) || isset($steps[$slot->id]->sources[$slot->key])) {
@@ -124,7 +137,10 @@ final readonly class Plan
             $values[$slot->id][$slot->key] = $value;
         }
         foreach ($this->steps as $id => $step) {
-            foreach ($step->operation->schema->inputs as $key => $_) {
+            foreach ($step->inputs as $key => $input) {
+                if ($step->type($input->type) === TypeVariable::T->value) {
+                    throw new InvalidGraph("Connect a typed source or choose the input type for $id");
+                }
                 if (! isset($step->sources[$key]) && ! isset($values[$id][$key])) {
                     throw new MissingInput((string) $id, $key);
                 }

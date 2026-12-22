@@ -10,11 +10,16 @@ abstract readonly class Port
 {
     public string $label;
 
-    public function __construct(public string $name, public string $type, ?string $label = null)
+    public string $type;
+
+    public function __construct(public string $name, string|TypeVariable $type, ?string $label = null)
     {
         $this->label = $label ?? ucfirst($name);
         Signal::checkName($name, $this->label);
-        Signal::checkType($type);
+        if (is_string($type)) {
+            Signal::checkType($type);
+        }
+        $this->type = is_string($type) ? $type : $type->value;
     }
 
     /** @return array<string,mixed> */

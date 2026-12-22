@@ -54,6 +54,23 @@ final class FlowTest extends TestCase
         self::assertSame(['hello'], array_column($out, 'value'));
     }
 
+    public function test_inactive_control_cable_never_falls_back_to_the_local_value(): void
+    {
+        $runner = $this->runner([Choice::class, Nodes\RaiseError::class]);
+        $doc = $this->doc([$this->block('choice', 'choice_v1'), $this->block('fail', 'raise_error_v1')], [$this->wire('choice', 'fail', 'message', 'b')]);
+        self::assertSame([], $runner->run($doc));
+    }
+
+    public function test_workflow_cannot_publish_a_raw_error_through_a_composition(): void
+    {
+        $raise = $this->block('a', 'raise_error_v1');
+        $raise->onError = true;
+        $def = $this->composition('wrapped', $raise, [$this->binding('problem', 'a', 'onError')]);
+        $doc = $this->doc([$this->block('b', 'wrapped')], definitions: [$def], outputs: [$this->binding('raw', 'b', 'problem')]);
+        $this->expectException(G\Exceptions\InvalidGraph::class);
+        $this->runner([Nodes\RaiseError::class])->run($doc);
+    }
+
     public function test_groups_require_exactly_one_output(): void
     {
         foreach (['none', 'both'] as $branch) {
@@ -87,5 +104,89 @@ final class FlowTest extends TestCase
         self::assertSame([RuntimeException::class], array_column($result, 'value'));
         $this->expectExceptionMessage('secret');
         $runner->run($this->doc([$raise]));
+    }
+
+    public function test_last_skipped_handler_fails_before_an_unrelated_step_and_reports_the_original_error(): void
+    {
+        $runner = $this->runner([Nodes\RaiseError::class, Nodes\Compare::class, Nodes\Text::class]);
+        $a = $this->block('a', 'raise_error_v1');
+        $b = $this->block('b', 'text_v1');
+        $a->onError = $b->onError = true;
+        $doc = $this->doc([$a, $b, $this->block('both', 'compare_v1'), $this->block('after', 'text_v1')], [
+            $this->wire('a', 'both', 'left', 'onError'), $this->wire('b', 'both', 'right', 'onError'),
+        ]);
+        $events = [];
+        try {
+            $runner->run($doc, [], static function (Frame $frame) use (&$events): void {
+                self::assertNotSame('after', $frame->id);
+                if ($frame->unhandled()) {
+                    $events[] = $frame->error;
+                }
+            });
+            self::fail('Expected the original exception');
+        } catch (RuntimeException $error) {
+            self::assertCount(1, $events);
+            self::assertSame($error, $events[0]?->exception);
+        }
+    }
+
+    public function test_contract_errors_and_explicit_failure_bypass_error_routing(): void
+    {
+        $runner = $this->runner([Choice::class, Nodes\RaiseError::class, Nodes\FailWorkflow::class, Nodes\ErrorDetails::class]);
+        $bad = $this->block('bad', 'choice_v1', ['branch' => 'both']);
+        $bad->onError = true;
+        $fail = $this->block('fail', 'fail_workflow_v1');
+        $fail->onError = true;
+        $doc = $this->doc([$bad, $fail, $this->block('catch', 'error_details_v1')], [
+            $this->wire('bad', 'fail', 'error', 'onError'), $this->wire('fail', 'catch', 'error', 'onError'),
+        ]);
+        try {
+            $runner->run($doc);
+            self::fail('Contract errors cannot be handled');
+        } catch (G\Exceptions\InvalidNodeOutput $error) {
+            self::assertSame('choice', $error->output);
+        }
+        $bad->type = 'raise_error_v1';
+        $bad->values = new stdClass;
+        $this->expectException(G\Exceptions\WorkflowFailed::class);
+        $runner->run($doc);
+    }
+
+    public function test_switch_keeps_stable_case_ids_and_merges_only_one_active_input(): void
+    {
+        $runner = $this->runner([Nodes\Text::class, Nodes\SwitchCase::class, Nodes\Merge::class, Nodes\Length::class]);
+        $switch = $this->block('route', 'switch_v1', ['selector' => 'x']);
+        $switch->routes = [(object) ['id' => 'c1', 'label' => 'Paid', 'value' => 'x']];
+        $doc = $this->doc([$this->block('s', 'text_v1'), $switch, $this->block('merge', 'merge_v1'), $this->block('skip', 'length_v1')], [
+            $this->wire('s', 'route', 'value'), $this->wire('route', 'merge', 'b', 'c1'), $this->wire('route', 'merge', 'a', 'default'), $this->wire('route', 'skip', 'text', 'default'),
+        ], outputs: [$this->binding('merged', 'merge', 'result')]);
+        $outputs0 = $runner->run($doc);
+        self::assertSame('Hello Werft', $outputs0[0]['value'] ?? null);
+        $switch->routes[0]->label = 'Changed';
+        $outputs1 = $runner->run($doc);
+        self::assertSame('Hello Werft', $outputs1[0]['value'] ?? null);
+    }
+
+    public function test_merge_rejects_multiple_values_and_coalesce_uses_port_order(): void
+    {
+        $runner = $this->runner([Nodes\Text::class, Nodes\Merge::class, Nodes\Coalesce::class, Nodes\Collect::class]);
+        $merge = $this->block('m', 'coalesce_v1');
+        $doc = $this->doc([$this->block('b', 'text_v1', ['text' => 'second']), $this->block('a', 'text_v1', ['text' => 'first']), $merge], [$this->wire('b', 'm', 'b'), $this->wire('a', 'm', 'a')], outputs: [$this->binding('value', 'm', 'result')]);
+        $outputs2 = $runner->run($doc);
+        self::assertSame('first', $outputs2[0]['value'] ?? null);
+        $merge->type = 'collect_v1';
+        $outputs3 = $runner->run($doc);
+        self::assertSame('2 items', $outputs3[0]['value'] ?? null);
+        $merge->type = 'merge_v1';
+        $this->expectException(DomainException::class);
+        $runner->run($doc);
+    }
+
+    public function test_incompatible_routed_values_fail_before_any_node_executes(): void
+    {
+        $runner = $this->runner([Nodes\Text::class, Nodes\IfElse::class, Nodes\Length::class, Nodes\Merge::class]);
+        $doc = $this->doc([$this->block('s', 'text_v1'), $this->block('r', 'if_else_v1'), $this->block('n', 'length_v1'), $this->block('m', 'merge_v1')], [$this->wire('s', 'r', 'value'), $this->wire('r', 'n', 'text', 'true'), $this->wire('n', 'm', 'a'), $this->wire('r', 'm', 'b', 'false')]);
+        $this->expectException(G\Exceptions\InvalidGraph::class);
+        $runner->run($doc);
     }
 }

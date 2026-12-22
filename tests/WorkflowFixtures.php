@@ -35,7 +35,7 @@ trait WorkflowFixtures
      * @param  list<object>  $outputs
      * @param  list<object>  $parameters
      */
-    private function composition(string $id, object $node, array $outputs, array $parameters = []): object
+    private function composition(string $id, object $node, array $outputs, array $parameters = []): stdClass
     {
         return (object) [
             'id' => $id, 'name' => ucfirst($id), 'inputs' => [],

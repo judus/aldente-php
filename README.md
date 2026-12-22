@@ -91,7 +91,7 @@ Import these elements from `Werft\Graph\UI`. Other elements include Toggle, Numb
 
 ## Return values and present objects
 
-Return exactly the names and types declared by the outputs. The runner validates the whole array before delivery. Sockets accept string, bool, JavaScript-safe int, finite float and autoloadable PHP classes or interfaces.
+Return all ordinary outputs under their declared names and types. Conditional outputs can be absent. The runner validates the whole array before delivery. Sockets accept string, bool, JavaScript-safe int, finite float and autoloadable PHP classes or interfaces.
 
 A `Person` output can connect to `new Input('user', UserInterface::class)` when Person implements UserInterface. Fanout shares object identity during a synchronous run. Treat shared objects as immutable. Workflow JSON contains graph structure and scalar controls only.
 
@@ -103,9 +103,54 @@ new Output('person', Person::class, preview: static fn (Person $person): string 
 
 ## Validation and execution
 
-Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each node executes once per run. Only explicit workflow bindings publish values. Nodes may declare no outputs and return an empty array.
+Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each active node executes once per run. Only explicit workflow bindings publish values. Nodes may declare no outputs and return an empty array.
 
 Nodes enforce domain rules and permissions. A late failure cannot roll back earlier side effects. Limits are 500 expanded nodes, 256 KiB of workflow JSON and 4 MiB of cumulative string outputs and previews. Object memory and execution time remain the host's responsibility.
+
+## Branches and typed routing
+
+Declare alternative outputs in a named group. Each successful invocation must return exactly one key from that group. An ungrouped `ConditionalOutput` can be omitted independently.
+
+```php
+use Werft\Graph\ConditionalOutput;
+use Werft\Graph\ExecutionContextInterface;
+use Werft\Graph\NodeInterface;
+use Werft\Graph\NodeSchema;
+use Werft\Graph\Input;
+use Werft\Graph\TypeVariable;
+
+final class RouteReview implements NodeInterface
+{
+    public static function getSchema(): NodeSchema
+    {
+        return NodeSchema::create(
+            id: 'route_review',
+            inputs: [new Input('document', TypeVariable::T), new Input('approved', 'bool')],
+            outputs: [
+                new ConditionalOutput('publish', TypeVariable::T, group: 'review'),
+                new ConditionalOutput('revise', TypeVariable::T, group: 'review'),
+            ],
+        );
+    }
+
+    public function execute(ExecutionContextInterface $context): array
+    {
+        $branch = $context->getBool('approved') ? 'publish' : 'revise';
+
+        return [$branch => $context->get('document')];
+    }
+}
+```
+
+All occurrences of `TypeVariable::T` on a node share one type. The compiler resolves that type from incoming cables after composition expansion. It selects the most specific common assignable type. If unrelated interfaces both match, choose one using the instance's Type menu. An unwired generic workflow input needs an explicit scalar type. Native objects keep their identity.
+
+An omitted output makes its cables inactive. Values such as false, zero and empty strings are active. Required sockets must still be connected or supplied before the run begins. A connected control on an inactive cable has no local fallback.
+
+- `InputPolicy::All` is the default. One inactive input skips the entire node, including construction, and deactivates all its outputs.
+- `InputPolicy::Any` runs when at least one input is active. Read `$context->values()` for the active values in declared order and any local controls. `isConnected()` describes wiring even when a source is inactive.
+- `Routing::Inputs` adds generic inputs, `Routing::Cases` adds generic conditional outputs in group `case`, and `Routing::Map` supplies lookup entries. Read the ordered rows via `$context->routes()`. Rows have stable `id`, `label` and `value` fields.
+
+The runner visits all steps in dependency order. A branch controls its downstream path. Independent sources and side effects upstream of a branch still execute. Unselected public outputs are absent from the result list.
 
 ## Handling failures
 
@@ -119,7 +164,17 @@ All runtime exceptions defined by Werft implement `Werft\Graph\Exceptions\GraphE
 | `InvalidContextAccess`, `InvalidNodeOutput` | Fix the node implementation. Inspect `nodeId` and either `field` or `output`. |
 | `SchemaLoadException` | Check the deployment of the packaged schema files. |
 
-Exceptions from application services and node code propagate to the host. Catch only failures your application can handle.
+The runtime reserves `onError`. Enable it on a node instance and connect it to a handler with `new Input('error', NodeError::class)`. On an application exception from `execute()`, only the error output is active. The handler can read the original validated input values, controls and exception in PHP.
+
+```php
+$error = $context->getObject('error', NodeError::class);
+$values = $error->context->values();
+$user = $error->context->getObject('user', UserInterface::class);
+```
+
+The last line assumes the failed node declared a `user` field. `Werft\Graph\NodeError` also exposes `nodeId`, `nodeType`, `occurredAt`, `message`, `code`, `exceptionClass` and `exception`. Object references are live. Keep them on the server. Review which fields are safe to log or publish.
+
+An unwired failure propagates immediately. If every direct receiver is skipped, the original exception propagates when the last receiver is skipped. Use Fail Workflow to terminate explicitly after handling. Werft contract failures, cancellation, PHP errors such as TypeError, and failures outside the call to `execute()` bypass routing. A composition can expose an inner error socket for handling. Workflow outputs must go through an explicit handler.
 
 In 0.6, import `InvalidGraph` from `Exceptions` instead of `Validation`. Direct calls to `Control::read` and `Output::present` require the node ID as the second argument. The runner supplies it for node authors.
 
@@ -144,4 +199,4 @@ $schema = $compiler->compile($workflow)->schema();
 $results = $runner->run($workflow, ['message' => 'Hello']);
 ```
 
-The optional third argument is a closure receiving an `Execution\Frame` before and after each invocation. Before execution, `outputs` is null. Afterward the frame contains validated outputs, including native PHP objects. `inspect()` returns scalar previews. Keep object references inside the process. A host can wait in the callback to pause before the next node. Each invocation gets fresh runtime values.
+The optional third argument is a closure receiving an `Execution\Frame` at each step boundary. A skipped node emits a single skipped frame. An application exception produces an error frame. If all receivers skip it, another frame marks the error unconsumed. Before execution, `outputs` is null. Afterward the frame contains validated outputs, including native PHP objects. `inspect()` returns scalar previews. Keep object references inside the process. A host can wait in the callback to pause before the next node. Each invocation gets fresh runtime values.

@@ -14,7 +14,12 @@ final readonly class Frame
      * @param  array<string,string|int|float|bool|object>  $inputs
      * @param  array<string,string|int|float|bool|object>|null  $outputs
      */
-    public function __construct(public string $id, public Step $step, public array $inputs, public ?array $outputs = null, public bool $skipped = false, public ?NodeError $error = null) {}
+    public function __construct(public string $id, public Step $step, public array $inputs, public ?array $outputs = null, public bool $skipped = false, public ?NodeError $error = null, public bool $unconsumed = false) {}
+
+    public function unhandled(): bool
+    {
+        return $this->error !== null && ($this->step->errorConsumers === 0 || $this->unconsumed);
+    }
 
     /** @return array<string,array<string,scalar>> */
     public function inspect(): array
@@ -28,14 +33,14 @@ final readonly class Frame
             $result['exception'] = [
                 'class' => $this->error->exceptionClass,
                 'code' => $this->error->code,
-                'route' => $this->step->routesError ? 'onError' : 'Unhandled',
+                'route' => $this->unhandled() ? 'Unhandled' : 'onError',
                 'time' => $this->error->occurredAt->format(DATE_ATOM),
             ];
 
             return $result;
         }
         foreach ($this->outputs ?? [] as $key => $value) {
-            $result['outputs'][$key] = $this->step->operation->schema->outputs[$key]->present($value, $this->id);
+            $result['outputs'][$key] = $this->step->outputs[$key]->present($value, $this->id);
         }
 
         return $result;

@@ -6,18 +6,26 @@ namespace Werft\Graph\Execution;
 
 use Werft\Graph\Exceptions\InvalidContextAccess;
 use Werft\Graph\ExecutionContextInterface;
+use Werft\Graph\Route;
 
 final readonly class ExecutionContext implements ExecutionContextInterface
 {
     /**
      * @param  array<string,string|int|float|bool|object>  $values  Resolved, validated values for this invocation.
+     * @param  list<Route>  $routes
      * @param  list<string>  $connected
      */
     public function __construct(
         private string $id,
         private array $values,
         private array $connected,
+        private array $routes = [],
     ) {}
+
+    public function routes(): array
+    {
+        return $this->routes;
+    }
 
     public function nodeId(): string
     {
@@ -26,9 +34,12 @@ final readonly class ExecutionContext implements ExecutionContextInterface
 
     public function isConnected(string $name): bool
     {
+        if (in_array($name, $this->connected, true)) {
+            return true;
+        }
         $this->get($name);
 
-        return in_array($name, $this->connected, true);
+        return false;
     }
 
     public function getString(string $name): string

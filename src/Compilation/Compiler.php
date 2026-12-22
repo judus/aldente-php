@@ -11,7 +11,6 @@ use Werft\Graph\Exceptions\InvalidControl;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Graph\NodeError;
 use Werft\Graph\Validation\DocumentSchema;
-use Werft\Graph\Validation\Signal;
 use Werft\Graph\Validation\TextLength;
 
 /**
@@ -19,7 +18,7 @@ use Werft\Graph\Validation\TextLength;
  *
  * @phpstan-type Endpoint object{node:string,port:string}
  * @phpstan-type Binding object{id:string,target:Endpoint}
- * @phpstan-type Block object{id:string,type:string,values:stdClass,onError?:bool}
+ * @phpstan-type Block object{id:string,type:string,values:stdClass,onError?:bool,asType?:string,routes?:list<object{id:string,label:string,value:string}>}
  * @phpstan-type Scene object{nodes:list<Block>,cables:list<object{from:Endpoint,to:Endpoint}>}&stdClass
  * @phpstan-type Definition object{id:string,name:string,graph:Scene,inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>,publication?:object{family:string,version:int}}&stdClass
  * @phpstan-type Contract object{inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>}&stdClass
@@ -81,6 +80,7 @@ final class Compiler
         foreach ($this->definitions as $d) {
             if (! isset($this->reached[$d->id])) {
                 $this->start($d->graph, $d);
+                new Plan($this->steps, []);
             }
         }
 
@@ -98,18 +98,19 @@ final class Compiler
         return $this->expand($graph, '', [], $owner);
     }
 
-    /** @return Ports */
-    private function leaf(string $id, Operation $op, bool $onError): array
+    /** @param Block $block
+     * @return Ports */
+    private function leaf(string $id, Operation $op, object $block): array
     {
-        $this->steps[$id] = new Step($op);
+        $step = $this->steps[$id] = new Step($op, $block->routes ?? null, $block->asType ?? null);
         $ports = [];
-        foreach (['outputs' => $op->schema->outputs, 'inputs' => $op->schema->inputs, 'parameters' => $op->schema->controls] as $side => $fields) {
+        foreach (['outputs' => $step->outputs, 'inputs' => $step->inputs, 'parameters' => $op->schema->controls] as $side => $fields) {
             foreach ($fields as $key => $field) {
                 $ports[$side][$key] = new Slot($id, $key, $field->type);
             }
         }
 
-        if ($onError) {
+        if ($block->onError ?? false) {
             $ports['outputs']['onError'] = new Slot($id, 'onError', NodeError::class);
         }
 
@@ -137,10 +138,10 @@ final class Compiler
             $id = $prefix.$n->id;
             $op = $this->registry->get($n->type);
             if ($op) {
-                $ports = $this->leaf($id, $op, $n->onError ?? false);
+                $ports = $this->leaf($id, $op, $n);
             } else {
-                if (isset($n->onError)) {
-                    throw new InvalidGraph('Expose an internal error socket on a composition');
+                if (isset($n->onError) || isset($n->asType) || isset($n->routes)) {
+                    throw new InvalidGraph('Unexpected composition settings');
                 }
                 $d = $this->definitions[$n->type] ?? throw new InvalidGraph("Unknown node type $n->type");
                 $ports = $this->expand($d->graph, $id.'/', $stack, $d);
@@ -156,12 +157,12 @@ final class Compiler
             $a = $children[$c->from->node]['outputs'][$c->from->port] ?? throw new InvalidGraph('Unknown output');
             $b = $children[$c->to->node]['inputs'][$c->to->port] ?? throw new InvalidGraph('Unknown input');
             $step = $this->steps[$b->id];
-            if (! in_array($b->type, Signal::targets($a->type), true) || isset($step->sources[$b->key])) {
+            if (isset($step->sources[$b->key])) {
                 throw new InvalidGraph('Incompatible or occupied input');
             }
             $step->sources[$b->key] = $a;
             if ($a->key === 'onError') {
-                $this->steps[$a->id]->routesError = true;
+                $this->steps[$a->id]->errorConsumers++;
             }
             $edges[$c->from->node][] = $c->to->node;
         }

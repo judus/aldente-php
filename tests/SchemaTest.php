@@ -159,6 +159,24 @@ final class SchemaTest extends TestCase
         self::assertSame(['label' => 'b wired two 3.6'], array_column($this->runner()->run($doc), 'value', 'id'));
     }
 
+    public function test_generic_branch_preserves_native_objects_through_a_composition_and_an_interface_merge(): void
+    {
+        $compiler = new Compiler(new Registry([People::class, Graph\Nodes\IfElse::class, Graph\Nodes\Merge::class, InspectorNode::class]));
+        $runner = new Runner($compiler, fn ($class) => new $class);
+        $router = $this->composition('branch', $this->block('fork', 'if_else_v1'), [
+            $this->binding('yes', 'fork', 'true'), $this->binding('no', 'fork', 'false'),
+        ]);
+        $router->inputs = [$this->binding('item', 'fork', 'value')];
+        $join = $this->block('join', 'merge_v1');
+        $join->asType = User::class;
+        $doc = $this->doc([$this->block('people', 'people_v1'), $this->block('route', 'branch'), $join, $this->block('sink', 'inspect_v1')], [
+            $this->wire('people', 'route', 'item', 'person'), $this->wire('route', 'join', 'a', 'yes'), $this->wire('route', 'join', 'b', 'no'), $this->wire('join', 'sink', 'user'),
+        ], [$router], [$this->binding('user', 'join', 'result')]);
+        self::assertSame(User::class, $compiler->compile($doc)->schema()['outputs'][0]['type'] ?? null);
+        $runner->run($doc);
+        self::assertSame(People::$created, InspectorNode::$received);
+    }
+
     public function test_schema_derives_defaults_and_layout(): void
     {
         $schema = NodeSchema::create('word_count', controls: [new Graph\UI\TextInput('text', 'Hi')], outputs: [new Output('words', 'int')]);

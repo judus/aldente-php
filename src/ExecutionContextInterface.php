@@ -6,6 +6,9 @@ namespace Werft\Graph;
 
 interface ExecutionContextInterface
 {
+    /** @return list<Route> */
+    public function routes(): array;
+
     public function nodeId(): string;
 
     public function isConnected(string $name): bool;
