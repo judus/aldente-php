@@ -24,10 +24,13 @@ final readonly class RunQueue
     }
 
     /** @return list<string> */
-    public function submit(string $owner, string $actor, string $workflow, string $name, mixed $document, stdClass $inputs, stdClass $breakpoints, int $copies, bool $next, ?string $scope = null): array
+    public function submit(string $owner, string $actor, string $workflow, string $name, mixed $document, stdClass $inputs, stdClass $breakpoints, int $copies, bool $next, ?string $scope = null, string $exceptions = 'never'): array
     {
         if (! Str::isUuid($workflow) || trim($name) === '' || mb_strlen($name) > 80 || $copies < 1 || $copies > 20) {
             throw new InvalidGraph('Invalid workflow or copy count');
+        }
+        if (! in_array($exceptions, ['never', 'unhandled', 'all'], true)) {
+            throw new InvalidGraph('Invalid exception breakpoint');
         }
         $plan = $this->compiler->compile($document);
         if (! $plan->steps) {
@@ -62,11 +65,11 @@ final readonly class RunQueue
         $snapshot = json_encode(compact('document', 'inputs'), JSON_THROW_ON_ERROR);
 
         $ids = [];
-        DB::transaction(function () use (&$ids, $scope, $owner, $actor, $workflow, $name, $snapshot, $points, $copies, $next, $plan) {
+        DB::transaction(function () use (&$ids, $exceptions, $scope, $owner, $actor, $workflow, $name, $snapshot, $points, $copies, $next, $plan) {
 
             for ($i = 0; $i < $copies; $i++) {
                 $ids[] = $uuid = (string) Str::uuid();
-                Run::query()->create(compact('scope', 'uuid', 'owner', 'actor', 'workflow', 'name', 'snapshot') + ['priority' => (int) $next, 'status' => 'queued', 'total' => count($plan->steps), 'breakpoints' => $points, 'boundaries' => $plan->boundaries]);
+                Run::query()->create(compact('exceptions', 'scope', 'uuid', 'owner', 'actor', 'workflow', 'name', 'snapshot') + ['priority' => (int) $next, 'status' => 'queued', 'total' => count($plan->steps), 'breakpoints' => $points, 'boundaries' => $plan->boundaries]);
             }
 
         });

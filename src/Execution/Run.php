@@ -17,6 +17,8 @@ use Werft\Laravel\Exceptions\ResultStorageException;
  * @property string $owner
  * @property string $actor
  * @property string $name
+ * @property string $exceptions
+ * @property array<string,string>|null $trace
  * @property string $status
  * @property int $revision
  * @property int $total
@@ -41,7 +43,7 @@ final class Run extends Model
 
     protected function casts(): array
     {
-        return ['boundaries' => 'array', 'breakpoints' => 'array', 'snapshot' => 'encrypted', 'inspection' => 'encrypted', 'results' => 'encrypted', 'revision' => 'integer', 'total' => 'integer', 'done' => 'integer'];
+        return ['trace' => 'array', 'boundaries' => 'array', 'breakpoints' => 'array', 'snapshot' => 'encrypted', 'inspection' => 'encrypted', 'results' => 'encrypted', 'revision' => 'integer', 'total' => 'integer', 'done' => 'integer'];
     }
 
     /** Compare-and-swap so a worker cannot overwrite an incoming user command.
@@ -63,7 +65,7 @@ final class Run extends Model
             'done' => $this->done, 'total' => $this->total, 'node' => $this->node, 'phase' => $this->phase, 'error' => $this->error, 'revision' => $this->revision, 'created' => $this->created_at->toISOString()];
     }
 
-    /** @return array{outputs:array<array-key,mixed>,...} */
+    /** @return array{outputs:array<array-key,mixed>,trace:object,...} */
     public function detail(bool $debug): array
     {
         $outputs = $this->results !== null ? json_decode($this->results, false, 64, JSON_THROW_ON_ERROR) : [];
@@ -75,6 +77,7 @@ final class Run extends Model
         }
 
         return [
+            'trace' => (object) ($debug ? $this->trace : []),
             'breakpoints' => (object) ($debug ? $this->breakpoints : []),
             'inspection' => $debug && $this->inspection !== null ? json_decode($this->inspection, false, 64, JSON_THROW_ON_ERROR) : null,
             'outputs' => $outputs,

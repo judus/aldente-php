@@ -25,6 +25,11 @@ final class Worker
 
     private int $done = 0;
 
+    private bool $recovered = false;
+
+    /** @var array<string,string> */
+    private array $trace = [];
+
     /** @var array<string,array{before:string,after:string}> */
     private array $boundaries = [];
 
@@ -70,7 +75,7 @@ final class Worker
             }
             app()->instance(ResultWriter::class, new ResultWriter($run, json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)));
             $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame));
-            $this->finish($id, Run::finish('completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $this->done]);
+            $this->finish($id, Run::finish($this->recovered ? 'completed_with_errors' : 'completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $this->done]);
         } catch (RunCancelled $error) {
             $this->finish($id, Run::finish('cancelled', $error->getMessage()));
         } catch (InvalidGraph|OutputLimitExceeded $error) {
@@ -87,7 +92,7 @@ final class Worker
     private function finish(int $id, array $changes): void
     {
         do {
-            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints']);
+            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints', 'exceptions']);
             if (! in_array($run->status, Run::ACTIVE, true)) {
                 return;
             }
@@ -111,11 +116,22 @@ final class Worker
 
     private function boundary(int $id, Frame $frame): void
     {
-        $phase = $frame->outputs === null ? 'before' : 'after';
+        $phase = match (true) {
+            $frame->skipped => 'skipped',
+            $frame->error !== null => 'exception',
+            $frame->outputs === null => 'before',
+            default => 'after',
+        };
+        if ($frame->error) {
+            $this->recovered = true;
+            $this->trace[$frame->id] = $frame->step->routesError ? 'routed' : 'unhandled';
+        } elseif ($frame->skipped) {
+            $this->trace[$frame->id] = 'skipped';
+        }
         $class = $frame->step->operation->class;
         if ($frame->outputs !== null) {
             $this->done++;
-            if ($class === OutputText::class || $class === PreviewText::class) {
+            if ($phase === 'after' && ($class === OutputText::class || $class === PreviewText::class)) {
                 $value = $frame->outputs['result'];
                 if (! is_string($value)) {
                     throw new StudioConfigurationException('Expected text');
@@ -124,12 +140,16 @@ final class Worker
             }
         }
         do {
-            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints']);
+            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints', 'exceptions']);
             if (! in_array($run->status, ['running', 'pausing'], true)) {
                 throw new RunCancelled('Run stopped');
             }
-            $stop = $run->status === 'pausing' || ($this->step && $phase === 'after') || $this->matches($run, $frame->id, $phase);
+            $onException = $frame->error !== null && ($run->exceptions === 'all' || ($run->exceptions === 'unhandled' && ! $frame->step->routesError));
+            $stop = ! $frame->skipped && ($onException || $run->status === 'pausing' || ($this->step && $phase !== 'before') || $this->matches($run, $frame->id, $phase));
             $changes = ['node' => $frame->id, 'phase' => $phase, 'done' => $this->done];
+            if ($frame->skipped || $frame->error) {
+                $changes['trace'] = $this->trace;
+            }
             if ($stop) {
                 $changes += ['status' => 'paused', 'inspection' => json_encode($frame->inspect(), JSON_THROW_ON_ERROR)];
             }
@@ -140,7 +160,7 @@ final class Worker
         $until = microtime(true) + Config::integer('werft.pause_seconds');
         while (microtime(true) < $until) {
             usleep(150000);
-            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints']);
+            $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints', 'exceptions']);
             if ($run->status === 'paused') {
                 continue;
             }

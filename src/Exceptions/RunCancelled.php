@@ -4,4 +4,6 @@ declare(strict_types=1);
 
 namespace Werft\Laravel\Exceptions;
 
-final class RunCancelled extends \RuntimeException implements StudioException {}
+use Werft\Graph\Exceptions\GraphException;
+
+final class RunCancelled extends \RuntimeException implements GraphException, StudioException {}

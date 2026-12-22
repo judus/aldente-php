@@ -50,11 +50,12 @@ final class RunController
         $points = $body->breakpoints ?? new stdClass;
         $copies = $body->copies ?? 1;
         $next = $body->next ?? false;
-        if (! is_string($workflow) || ! is_string($name) || ! $inputs instanceof stdClass || ! $points instanceof stdClass || ! is_int($copies) || ! is_bool($next)) {
+        $exceptions = property_exists($body, 'exceptions') ? $body->exceptions : 'never';
+        if (! is_string($exceptions) || ! is_string($workflow) || ! is_string($name) || ! $inputs instanceof stdClass || ! $points instanceof stdClass || ! is_int($copies) || ! is_bool($next)) {
             abort(422, 'Invalid run submission');
         }
         try {
-            $ids = $queue->submit($request->attributes->getString('werft.owner'), $request->attributes->getString('werft.actor'), $workflow, $name, $document, $inputs, $points, $copies, $next, $scope);
+            $ids = $queue->submit($request->attributes->getString('werft.owner'), $request->attributes->getString('werft.actor'), $workflow, $name, $document, $inputs, $points, $copies, $next, $scope, $exceptions);
 
             return response()->json(['id' => $ids[0], 'ids' => $ids, 'status' => 'queued'], 202);
         } catch (InvalidGraph $error) {

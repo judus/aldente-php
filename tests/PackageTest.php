@@ -301,6 +301,26 @@ final class PackageTest extends TestCase
         $this->assertDatabaseCount('werft_runs', 0);
     }
 
+    public function test_routed_exception_has_a_distinct_terminal_state_and_private_trace(): void
+    {
+        config(['werft.nodes' => [Graph\Nodes\RaiseError::class, Graph\Nodes\ErrorDetails::class]]);
+        $this->asUser(1);
+        $doc = $this->graph('raise_error_v1');
+        $doc['root']['nodes'][0]['values'] = (object) ['message' => 'private'];
+        $doc['root']['nodes'][0]['onError'] = true;
+        $doc['root']['nodes'][] = ['id' => 'b', 'type' => 'error_details_v1', 'position' => ['x' => 250, 'y' => 0], 'values' => new stdClass];
+        $doc['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'onError'], 'to' => ['node' => 'b', 'port' => 'error']];
+        $url = '/internal/flows/runs';
+        $payload = ['workflow' => (string) Str::uuid(), 'name' => 'Errors', 'document' => $doc];
+        $this->postJson($url, $payload + ['exceptions' => 'sometimes'])->assertUnprocessable();
+        $id = $this->postJson($url, $payload + ['exceptions' => 'unhandled'])->assertStatus(202)->json('id');
+        self::assertIsString($id);
+        Artisan::call('werft:work', ['--once' => true]);
+        $this->getJson("$url/$id")->assertJsonPath('status', 'completed_with_errors')->assertJsonPath('done', 2)->assertJsonPath('trace.a', 'routed')->assertDontSee('private');
+        $run = Run::query()->where('uuid', $id)->firstOrFail();
+        self::assertEquals(new stdClass, $run->detail(false)['trace']);
+    }
+
     public function test_workspace_is_private_atomic_and_conflict_checked(): void
     {
         $path = '/internal/flows/workspace';
