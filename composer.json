@@ -34,7 +34,7 @@
             "url": "../graph-laravel",
             "options": {
                 "versions": {
-                    "werft/graph-laravel": "0.1.0"
+                    "werft/graph-laravel": "0.1.1"
                 },
                 "symlink": true,
                 "reference": "config"
@@ -45,11 +45,28 @@
         "check": [
             "@composer validate --strict",
             "pint --test",
-            "phpstan analyse --no-progress"
+            "phpstan analyse --no-progress",
+            "@composer --working-dir=../graph-php check",
+            "@composer --working-dir=../graph-laravel check",
+            "npm --prefix ../demo run check",
+            "npm --prefix ../demo run check:laravel"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
+        ],
+        "setup": [
+            "@composer install",
+            "@composer --working-dir=../graph-php install",
+            "@composer --working-dir=../graph-laravel install",
+            "npm --prefix ../demo run setup",
+            "npm --prefix ../demo run build:laravel",
+            "@php tools/setup.php",
+            "@php artisan migrate --force"
+        ],
+        "bundle": [
+            "npm --prefix ../demo run build:laravel",
+            "@php tools/bundle.php"
         ]
     },
     "config": {

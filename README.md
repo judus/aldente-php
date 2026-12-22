@@ -1,0 +1,28 @@
+# Werft Studio
+
+Standalone is a Laravel 13 application that loads the same werft/graph-laravel package you can add to an existing application. It supplies first-owner setup, sign-in, an account page and SQLite storage. It uses no additional execution service.
+
+## Run from source
+
+Keep graph-php, graph-laravel, standalone, library, backend and demo in sibling directories. The build uses PHP 8.3+, Composer, mbstring, PDO SQLite, Node 24 and npm. Chrome is used in the browser checks.
+
+```sh
+composer setup
+php artisan serve --host=127.0.0.1 --port=8020
+```
+
+Open http://127.0.0.1:8020/ locally to create the first account. The account page links to Studio and provides sign-out. Studio is mounted at /werft. First account setup is loopback-only. Finish it on the machine before exposing the installation. Use a properly configured HTTPS web server with public/ as the document root for remote deployments. The Artisan development server is intended for local use.
+
+Setup installs locked dependencies, builds the browser package and initializes the app. Existing .env and SQLite files are preserved. Review database settings before repeating setup on an existing deployment. Keep .env private and back up database/database.sqlite with a SQLite-aware backup tool.
+
+## Use Studio
+
+Open the node library or press Ctrl / Cmd K. Add Text and release its output cable on empty space to find compatible nodes. Run displays the terminal results. The inspector edits fields. Workflows, drafts and composition versions belong to the signed-in account. The browser poster demo remains independent.
+
+Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-node MyOperation` to extend the registry in this host. See the package README for signature rules. Register classes in config/werft.php, rebuild any configuration cache and reload Studio.
+
+## Verify and package
+
+`composer check` runs formatting, static analysis, PHP runtime and Laravel package tests, graph editor and demo checks, and the standalone browser integration test. The browser test uses an isolated SQLite database and a generated account on port 8021. It also tests cached config and routes. Keep ports 3411, 3412 and 8011 free for the existing editor and demo checks.
+
+`composer bundle` creates both Composer archives in dist/ for private installation into another Laravel 13 application. It requires PHP ZipArchive. Run it in a clean checkout. No packages are uploaded. See graph-laravel/README.md for installation and API details.

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "68158b51682a3e42ea1e99234c778a32",
+    "content-hash": "751504effdd16f75dfc78f0a7d11c8c3",
     "packages": [
         {
             "name": "brick/math",
@@ -6178,11 +6178,11 @@
         },
         {
             "name": "werft/graph-laravel",
-            "version": "0.1.0",
+            "version": "0.1.1",
             "dist": {
                 "type": "path",
                 "url": "../graph-laravel",
-                "reference": "d103f9ad4fdc73f600e8060dec8a14eeffaf09ce"
+                "reference": "67c09fd49a87dc233046d1b44f9291453f1dc159"
             },
             "require": {
                 "laravel/framework": "^13.0",
