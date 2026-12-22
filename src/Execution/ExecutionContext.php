@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Graph\Execution;
 
-use LogicException;
+use Werft\Graph\Exceptions\InvalidContextAccess;
 use Werft\Graph\ExecutionContextInterface;
 
 final readonly class ExecutionContext implements ExecutionContextInterface
@@ -33,46 +33,49 @@ final readonly class ExecutionContext implements ExecutionContextInterface
 
     public function getString(string $name): string
     {
-        return $this->scalar($name, 'string');
+        $value = $this->value($name);
+
+        return is_string($value) ? $value : throw $this->wrongType($name, 'string', $value);
     }
 
     public function getInt(string $name): int
     {
-        return $this->scalar($name, 'int');
+        $value = $this->value($name);
+
+        return is_int($value) ? $value : throw $this->wrongType($name, 'int', $value);
     }
 
     public function getFloat(string $name): float
     {
-        return $this->scalar($name, 'float');
+        $value = $this->value($name);
+
+        return is_float($value) ? $value : throw $this->wrongType($name, 'float', $value);
     }
 
     public function getBool(string $name): bool
     {
-        return $this->scalar($name, 'bool');
+        $value = $this->value($name);
+
+        return is_bool($value) ? $value : throw $this->wrongType($name, 'bool', $value);
     }
 
     public function getObject(string $name, string $type): object
     {
         $value = $this->value($name);
         if (! $value instanceof $type) {
-            throw new LogicException("Expected $type at $this->id / $name, got ".get_debug_type($value));
+            throw $this->wrongType($name, $type, $value);
         }
 
         return $value;
     }
 
-    private function scalar(string $name, string $type): mixed
+    private function wrongType(string $name, string $type, mixed $value): InvalidContextAccess
     {
-        $value = $this->value($name);
-        if (get_debug_type($value) !== $type) {
-            throw new LogicException("Expected $type at $this->id / $name, got ".get_debug_type($value));
-        }
-
-        return $value;
+        return new InvalidContextAccess($this->id, $name, "Expected $type, got ".get_debug_type($value));
     }
 
     private function value(string $name): mixed
     {
-        return $this->values[$name] ?? throw new LogicException("Unknown field $this->id / $name");
+        return $this->values[$name] ?? throw new InvalidContextAccess($this->id, $name, 'Unknown field');
     }
 }

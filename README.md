@@ -1,6 +1,6 @@
 # Werft Graph PHP
 
-The host explicitly registers trusted node classes and provides a resolver for their constructors. Install with `composer install` and run `composer check`.
+The host explicitly registers trusted node classes and provides a resolver for their constructors. Install with `composer install` and run `composer check`. PHPStan checks the runtime and PHPUnit suites at level `max`.
 
 ## Source map
 
@@ -13,7 +13,8 @@ Start with the authoring API in `src/`. NodeInterface and ExecutionContextInterf
 | Catalog | Registry of executable classes and their schemas |
 | Compilation | Compile workflows and expand compositions into steps and slots |
 | Execution | Resolve inputs, run the steps and deliver terminal outputs |
-| Validation | Check signal types, names and lengths, and report invalid graphs |
+| Validation | Validate documents, signal types, names and lengths |
+| Exceptions | Report workflow, node contract and runtime failures |
 
 ## Write a node
 
@@ -67,7 +68,7 @@ Inputs and controls share one namespace. For a required socket use `inputs: [new
 | bool | `$context->getBool('uppercase')` |
 | PHP class or interface | `$context->getObject('user', UserInterface::class)` |
 
-Use `$context->isConnected('text')` when behavior depends on a cable. `$context->nodeId()` includes the expanded instance path. An unknown name or incompatible getter raises a LogicException when read. Values are never coerced by a getter.
+Use `$context->isConnected('text')` when behavior depends on a cable. `$context->nodeId()` includes the expanded instance path. An unknown name or incompatible getter raises `InvalidContextAccess` when read. Values are never coerced by a getter.
 
 ## Reuse controls
 
@@ -105,3 +106,19 @@ new Output('person', Person::class, preview: static fn (Person $person): string 
 Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each node executes once per run. The host receives terminal results with expanded node/output IDs.
 
 Nodes enforce domain rules and permissions. A late failure cannot roll back earlier side effects. Limits are 500 expanded nodes, 256 KiB of workflow JSON and 4 MiB of cumulative string outputs and previews. Object memory and execution time remain the host's responsibility.
+
+## Handling failures
+
+All runtime exceptions defined by Werft implement `Werft\Graph\Exceptions\GraphException`. Import the following classes from `Werft\Graph\Exceptions`.
+
+| Exception | What to do |
+| --- | --- |
+| `InvalidGraph` | Ask the author to correct the workflow. The subclasses `MissingInput` and `InvalidControl` expose `nodeId` and `field`. |
+| `OutputLimitExceeded` | Reduce the output size. Inspect `nodeId` and `output`. |
+| `InvalidNodeSchema`, `InvalidRegistration` | Fix a node declaration, catalog registration or constructor resolver. |
+| `InvalidContextAccess`, `InvalidNodeOutput` | Fix the node implementation. Inspect `nodeId` and either `field` or `output`. |
+| `SchemaLoadException` | Check the deployment of the packaged schema files. |
+
+Exceptions from application services and node code propagate to the host. Catch only failures your application can handle.
+
+In 0.6, import `InvalidGraph` from `Exceptions` instead of `Validation`. Direct calls to `Control::read` and `Output::present` require the node ID as the second argument. The runner supplies it for node authors.

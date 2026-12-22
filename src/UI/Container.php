@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
+use Werft\Graph\Exceptions\InvalidNodeSchema;
+
 abstract readonly class Container implements Element
 {
     /** @param list<Element> $children */
@@ -16,11 +18,11 @@ abstract readonly class Container implements Element
     private static function checkChildren(array $children): void
     {
         if (! $children || ! array_is_list($children)) {
-            throw new \LogicException('Expected a non-empty list of UI elements');
+            throw new InvalidNodeSchema('Expected a non-empty list of UI elements');
         }
         foreach ($children as $child) {
             if (! $child instanceof Element) {
-                throw new \LogicException('Invalid layout child');
+                throw new InvalidNodeSchema('Invalid layout child');
             }
         }
     }

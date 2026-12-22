@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Graph\Catalog;
 
+use Werft\Graph\Exceptions\InvalidRegistration;
 use Werft\Graph\NodeInterface;
 use Werft\Graph\NodeSchema;
 
@@ -17,7 +18,7 @@ final readonly class Operation
     public static function describe(string $class): self
     {
         if (! is_subclass_of($class, NodeInterface::class) || ! (new \ReflectionClass($class))->isInstantiable()) {
-            throw new \LogicException("$class must be a concrete Werft node");
+            throw new InvalidRegistration("$class must be a concrete Werft node");
         }
 
         return new self($class, $class::getSchema());

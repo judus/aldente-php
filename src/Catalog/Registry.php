@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Werft\Graph\Catalog;
 
+use Werft\Graph\Exceptions\InvalidRegistration;
+
 final class Registry
 {
     /** @var array<string,Operation> */
@@ -21,7 +23,7 @@ final class Registry
     {
         $id = $op->schema->type;
         if (isset($this->operations[$id])) {
-            throw new \LogicException("Duplicate node $id");
+            throw new InvalidRegistration("Duplicate node $id");
         }
         $this->operations[$id] = $op;
     }

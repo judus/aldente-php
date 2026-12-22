@@ -5,12 +5,14 @@ use PHPUnit\Framework\TestCase;
 use Werft\Graph;
 use Werft\Graph\Catalog\Registry;
 use Werft\Graph\Compilation\Compiler;
+use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Graph\Execution\Runner;
 use Werft\Graph\Nodes\ChangeCase;
 use Werft\Graph\Nodes\Join;
 use Werft\Graph\Nodes\Length;
 use Werft\Graph\Nodes\Text;
-use Werft\Graph\Validation\InvalidGraph;
+
+require_once __DIR__.'/WorkflowFixtures.php';
 
 final class Counted implements Graph\NodeInterface
 {
@@ -30,6 +32,8 @@ final class Counted implements Graph\NodeInterface
 }
 final class RuntimeTest extends TestCase
 {
+    use WorkflowFixtures;
+
     private Runner $runner;
 
     protected function setUp(): void
@@ -38,30 +42,14 @@ final class RuntimeTest extends TestCase
         $this->runner = new Runner(new Compiler(new Registry([Text::class, ChangeCase::class, Join::class, Length::class, Counted::class])), fn ($class) => new $class);
     }
 
-    private function block(string $id, string $type, array $values = []): object
-    {
-        return (object) ['id' => $id, 'type' => $type, 'position' => (object) ['x' => 0, 'y' => 0], 'values' => (object) $values];
-    }
-
-    private function wire(string $from, string $to, string $input = 'text', string $output = 'result'): object
-    {
-        return (object) ['from' => (object) ['node' => $from, 'port' => $output], 'to' => (object) ['node' => $to, 'port' => $input]];
-    }
-
-    private function doc(array $nodes, array $cables = [], array $definitions = []): object
-    {
-        return (object) ['format' => 1, 'root' => (object) compact('nodes', 'cables'), 'definitions' => $definitions];
-    }
-
     public function test_nested_instances_and_overrides(): void
     {
-        $inner = json_decode('{"id":"inner","name":"Inner","inputs":[],"outputs":[{"id":"out","target":{"node":"a","port":"result"}}],"parameters":[{"id":"title","target":{"node":"a","port":"text"}}]}');
-        $inner->graph = $this->doc([$this->block('a', 'text_v1')])->root;
-        $outer = json_decode('{"id":"outer","name":"Outer","inputs":[],"outputs":[{"id":"out","target":{"node":"b","port":"out"}}],"parameters":[{"id":"value","target":{"node":"b","port":"title"}}]}');
-        $outer->graph = $this->doc([$this->block('b', 'inner')])->root;
+        $source = $this->block('a', 'text_v1');
+        $inner = $this->composition('inner', $source, [$this->binding('out', 'a', 'result')], [$this->binding('title', 'a', 'text')]);
+        $outer = $this->composition('outer', $this->block('b', 'inner'), [$this->binding('out', 'b', 'out')], [$this->binding('value', 'b', 'title')]);
         $doc = $this->doc([$this->block('first', 'outer', ['value' => 'hello']), $this->block('last', 'case_v1')], [$this->wire('first', 'last', 'text', 'out')], [$outer, $inner]);
         self::assertSame('HELLO', $this->runner->run($doc)[0]['value']);
-        $inner->graph->nodes[0]->type = 'outer';
+        $source->type = 'outer';
         $this->expectException(InvalidGraph::class);
         $this->runner->run($doc);
     }
@@ -71,6 +59,18 @@ final class RuntimeTest extends TestCase
         $doc = $this->doc([$this->block('a', 'counted_v1'), $this->block('b', 'join_v1')], [$this->wire('a', 'b', 'first'), $this->wire('a', 'b', 'second')]);
         self::assertSame('x x', $this->runner->run($doc)[0]['value']);
         self::assertSame(1, Counted::$calls);
+    }
+
+    public function test_missing_input_identifies_the_field_before_execution(): void
+    {
+        try {
+            $this->runner->run($this->doc([$this->block('a', 'counted_v1'), $this->block('b', 'case_v1')]));
+            self::fail('Expected a missing connection');
+        } catch (Graph\Exceptions\MissingInput $e) {
+            self::assertSame('b', $e->nodeId);
+            self::assertSame('text', $e->field);
+            self::assertSame(0, Counted::$calls);
+        }
     }
 
     public function test_invalid_graphs_never_invoke_handlers(): void

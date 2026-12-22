@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
-use Werft\Graph\Validation\InvalidGraph;
+use Werft\Graph\Exceptions\InvalidControl;
+use Werft\Graph\Exceptions\InvalidNodeSchema;
 use Werft\Graph\Validation\Signal;
 use Werft\Graph\Validation\TextLength;
 
@@ -17,7 +18,7 @@ abstract readonly class Control implements Element
         $this->label = $label ?? ucfirst($name);
         Signal::checkName($name, $this->label);
         if (! $this->valid($default)) {
-            throw new \LogicException("Invalid default for $name");
+            throw new InvalidNodeSchema("Invalid default for $name");
         }
     }
 
@@ -31,14 +32,14 @@ abstract readonly class Control implements Element
         return ['kind' => 'field', 'key' => $this->name];
     }
 
-    final public function read(mixed $value): string|bool|int|float
+    final public function read(mixed $value, string $nodeId): string|bool|int|float
     {
         // JSON numbers have no integer vs float distinction.
         if ($this->type === 'float' && is_int($value)) {
             $value = (float) $value;
         }
-        if (! $this->valid($value)) {
-            throw new InvalidGraph("Invalid control $this->name");
+        if (! is_scalar($value) || ! $this->valid($value)) {
+            throw new InvalidControl($nodeId, $this->name);
         }
 
         return $value;

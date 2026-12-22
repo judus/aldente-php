@@ -4,23 +4,31 @@ declare(strict_types=1);
 
 namespace Werft\Graph\Compilation;
 
-use Opis\JsonSchema\Errors\ErrorFormatter;
-use Opis\JsonSchema\Validator;
 use stdClass;
 use Werft\Graph\Catalog\Operation;
 use Werft\Graph\Catalog\Registry;
-use Werft\Graph\Validation\InvalidGraph;
+use Werft\Graph\Exceptions\InvalidControl;
+use Werft\Graph\Exceptions\InvalidGraph;
+use Werft\Graph\Validation\DocumentSchema;
 use Werft\Graph\Validation\Signal;
 use Werft\Graph\Validation\TextLength;
 
-/** @phpstan-type Ports array<string,array<string,Slot>> */
+/**
+ * Shapes guaranteed by workflow.schema.json. Only fields read by the compiler or workspace are listed.
+ *
+ * @phpstan-type Endpoint object{node:string,port:string}
+ * @phpstan-type Binding object{id:string,target:Endpoint}
+ * @phpstan-type Block object{id:string,type:string,values:stdClass}
+ * @phpstan-type Scene object{nodes:list<Block>,cables:list<object{from:Endpoint,to:Endpoint}>}&stdClass
+ * @phpstan-type Definition object{id:string,name:string,graph:Scene,inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>,publication?:object{family:string,version:int}}&stdClass
+ * @phpstan-type Workflow object{root:Scene,definitions:list<Definition>}&stdClass
+ * @phpstan-type Ports array<string,array<string,Slot>>
+ */
 final class Compiler
 {
-    private readonly Validator $validator;
+    private readonly DocumentSchema $schema;
 
-    private readonly stdClass $schema;
-
-    /** @var array<string,stdClass> */
+    /** @var array<string,Definition> */
     private array $definitions = [];
 
     /** @var array<string,Step> */
@@ -33,21 +41,33 @@ final class Compiler
 
     public function __construct(private readonly Registry $registry)
     {
-        $this->validator = new Validator;
-        $this->schema = json_decode(file_get_contents(__DIR__.'/../../workflow.schema.json'), false, 64, JSON_THROW_ON_ERROR);
+        $this->schema = new DocumentSchema(__DIR__.'/../../workflow.schema.json');
+    }
+
+    /** @phpstan-assert Workflow $doc */
+    private function validate(mixed $doc): void
+    {
+        try {
+            $json = json_encode($doc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        } catch (\JsonException $e) {
+            throw new InvalidGraph('Invalid workflow JSON', previous: $e);
+        }
+        if (strlen($json) > 262144) {
+            throw new InvalidGraph('Workflow exceeds 256 KiB');
+        }
+        $error = $this->schema->error($doc);
+        if ($error !== null) {
+            throw new InvalidGraph($error);
+        }
     }
 
     /** Check even unplaced definitions. Drafts may have unplugged sockets.
+     * @phpstan-assert Workflow $doc
+     *
      * @return array<string,Step> */
     public function compile(mixed $doc): array
     {
-        if (strlen(json_encode($doc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) > 262144) {
-            throw new InvalidGraph('Workflow exceeds 256 KiB');
-        }
-        $error = $this->validator->validate($doc, $this->schema)->error();
-        if ($error) {
-            throw new InvalidGraph((new ErrorFormatter)->formatFlat($error)[0] ?? 'Invalid workflow');
-        }
+        $this->validate($doc);
         $this->definitions = $this->reached = [];
         foreach ($doc->definitions as $d) {
             if (isset($this->definitions[$d->id]) || $this->registry->get($d->id) || ! $d->graph->nodes || trim($d->name) === '' || TextLength::utf16($d->name) > 48) {
@@ -66,6 +86,8 @@ final class Compiler
         return $root;
     }
 
+    /** @param Scene $graph
+     * @param Definition|null $owner */
     private function start(stdClass $graph, ?stdClass $owner = null): void
     {
         $this->steps = [];
@@ -87,7 +109,9 @@ final class Compiler
         return $ports;
     }
 
-    /** @param array<string,true> $stack
+    /** @param Scene $graph
+     * @param Definition|null $owner
+     * @param array<string,true> $stack
      * @return Ports */
     private function expand(stdClass $graph, string $prefix, array $stack, ?stdClass $owner = null): array
     {
@@ -111,10 +135,10 @@ final class Compiler
                 $d = $this->definitions[$n->type] ?? throw new InvalidGraph("Unknown node type $n->type");
                 $ports = $this->expand($d->graph, $id.'/', $stack, $d);
             }
-            foreach ($n->values as $key => $value) {
-                $slot = $ports['parameters'][$key] ?? throw new InvalidGraph("Unknown control $key");
+            foreach (get_object_vars($n->values) as $key => $value) {
+                $slot = $ports['parameters'][$key] ?? throw new InvalidControl($id, (string) $key, 'Unknown');
                 $step = $this->steps[$slot->id];
-                $step->values[$slot->key] = $step->operation->schema->controls[$slot->key]->read($value);
+                $step->values[$slot->key] = $step->operation->schema->controls[$slot->key]->read($value, $slot->id);
             }
             $children[$n->id] = $ports;
         }
@@ -135,9 +159,9 @@ final class Compiler
 
         $public = [];
         if ($owner) {
-            foreach (['inputs', 'outputs', 'parameters'] as $side) {
+            foreach (['inputs' => $owner->inputs, 'outputs' => $owner->outputs, 'parameters' => $owner->parameters] as $side => $bindings) {
                 $used = [];
-                foreach ($owner->$side as $binding) {
+                foreach ($bindings as $binding) {
                     $target = $binding->target;
                     $slot = $children[$target->node][$side][$target->port] ?? throw new InvalidGraph('Unknown public binding');
                     if (isset($used[$slot->id][$slot->key]) || isset($public[$side][$binding->id]) || ($side === 'inputs' && isset($this->steps[$slot->id]->sources[$slot->key]))) {

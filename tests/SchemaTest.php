@@ -5,6 +5,11 @@ use PHPUnit\Framework\TestCase;
 use Werft\Graph;
 use Werft\Graph\Catalog\Registry;
 use Werft\Graph\Compilation\Compiler;
+use Werft\Graph\Exceptions\InvalidContextAccess;
+use Werft\Graph\Exceptions\InvalidControl;
+use Werft\Graph\Exceptions\InvalidNodeOutput;
+use Werft\Graph\Exceptions\InvalidNodeSchema;
+use Werft\Graph\Exceptions\InvalidRegistration;
 use Werft\Graph\Execution\Runner;
 use Werft\Graph\ExecutionContextInterface;
 use Werft\Graph\Input;
@@ -18,7 +23,8 @@ use Werft\Graph\UI\NumberInput;
 use Werft\Graph\UI\Row;
 use Werft\Graph\UI\Separator;
 use Werft\Graph\UI\Slider;
-use Werft\Graph\Validation\InvalidGraph;
+
+require_once __DIR__.'/WorkflowFixtures.php';
 
 interface User {}
 final class Person implements User
@@ -87,6 +93,7 @@ final class InspectorNode implements NodeInterface
 
 final class BrokenResult implements NodeInterface
 {
+    /** @var array<string, string|int|float|object> */
     public static array $result = [];
 
     public static function getSchema(): NodeSchema
@@ -102,11 +109,20 @@ final class BrokenResult implements NodeInterface
 
 final class SchemaTest extends TestCase
 {
-    private function doc(): object
+    use WorkflowFixtures;
+
+    /** @param array<string,string|float|int> $values */
+    private function example(array $values = [], bool $wireAge = true): object
     {
-        return json_decode('{"format":1,"definitions":[],"root":{"nodes":[{"id":"a","type":"people_v1","values":{},"position":{"x":1,"y":2}},{"id":"b","type":"inspect_v1","values":{"mode":"two","factor":0.3},"position":{"x":1,"y":2}}],"cables":[{"from":{"node":"a","port":"person"},"to":{"node":"b","port":"user"}},{"from":{"node":"a","port":"age"},"to":{"node":"b","port":"age"}}]}}');
+        $cables = [$this->wire('a', 'b', 'user', 'person')];
+        if ($wireAge) {
+            $cables[] = $this->wire('a', 'b', 'age', 'age');
+        }
+
+        return $this->doc([$this->block('a', 'people_v1'), $this->block('b', 'inspect_v1', $values + ['mode' => 'two', 'factor' => 0.3])], $cables);
     }
 
+    /** @param class-string<NodeInterface> $source */
     private function runner(string $source = People::class): Runner
     {
         People::$previews = People::$calls = InspectorNode::$calls = 0;
@@ -116,33 +132,30 @@ final class SchemaTest extends TestCase
 
     public function test_named_outputs_pass_objects_once_and_inject_context(): void
     {
-        $doc = $this->doc();
+        $doc = $this->example();
         $run = $this->runner();
         $values = array_column($run->run($doc), 'value', 'id');
         self::assertSame(['a/name' => 'Max', 'b/label' => 'b wired two 3.6'], $values);
         self::assertSame(People::$created, InspectorNode::$received);
         self::assertSame(1, People::$calls);
         self::assertSame(0, People::$previews);
-        array_pop($doc->root->cables);
-        $doc->root->nodes[1]->values->factor = 1;
+        $doc = $this->example(['factor' => 1], wireAge: false);
         self::assertSame('b local two 4', array_column($run->run($doc), 'value', 'id')['b/label']);
-        $doc->root->cables = [];
-        array_pop($doc->root->nodes);
+        $doc = $this->doc([$this->block('a', 'people_v1')]);
         self::assertSame('Reviewed preview', $run->run($doc)[0]['value']);
         self::assertSame(1, People::$previews);
     }
 
     public function test_named_ports_remain_typed_through_a_composition(): void
     {
-        $doc = $this->doc();
-        $definition = json_decode('{"id":"nested","name":"Nested","inputs":[],"outputs":[{"id":"result","target":{"node":"source","port":"person"}},{"id":"years","target":{"node":"source","port":"age"}}],"parameters":[]}');
-        $child = clone $doc->root->nodes[0];
-        $child->id = 'source';
-        $definition->graph = (object) ['nodes' => [$child], 'cables' => []];
-        $doc->definitions = [$definition];
-        $doc->root->nodes[0]->type = 'nested';
-        $doc->root->cables[0]->from->port = 'result';
-        $doc->root->cables[1]->from->port = 'years';
+        $definition = $this->composition('nested', $this->block('source', 'people_v1'), [
+            $this->binding('result', 'source', 'person'), $this->binding('years', 'source', 'age'),
+        ]);
+        $doc = $this->doc(
+            [$this->block('a', 'nested'), $this->block('b', 'inspect_v1', ['mode' => 'two', 'factor' => 0.3])],
+            [$this->wire('a', 'b', 'user', 'result'), $this->wire('a', 'b', 'age', 'years')],
+            [$definition],
+        );
         self::assertSame(['a/source/name' => 'Max', 'b/label' => 'b wired two 3.6'], array_column($this->runner()->run($doc), 'value', 'id'));
     }
 
@@ -157,7 +170,7 @@ final class SchemaTest extends TestCase
 
     public function test_control_and_input_share_a_namespace(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvalidNodeSchema::class);
         NodeSchema::create('collision', inputs: [new Input('text', 'string')], controls: [new Graph\UI\TextInput('text', '')], outputs: [new Output('out', 'string')]);
     }
 
@@ -170,7 +183,9 @@ final class SchemaTest extends TestCase
             try {
                 $get();
                 self::fail('Expected a node author error');
-            } catch (LogicException $e) {
+            } catch (InvalidContextAccess $e) {
+                self::assertSame('test', $e->nodeId);
+                self::assertNotEmpty($e->field);
                 self::assertStringContainsString('test /', $e->getMessage());
             }
         }
@@ -178,18 +193,19 @@ final class SchemaTest extends TestCase
 
     public function test_terminal_objects_without_presenters_are_private(): void
     {
-        self::assertSame(User::class, (new Output('user', User::class))->present(new Person));
+        self::assertSame(User::class, (new Output('user', User::class))->present(new Person, 'a'));
     }
 
     public function test_invalid_controls_fail_before_any_node_runs(): void
     {
         foreach ([['age', 3], ['age', 22], ['mode', 'One'], ['factor', 0.31], ['factor', '0.3'], ['unknown', 0]] as [$key,$value]) {
-            $doc = $this->doc();
-            $doc->root->nodes[1]->values->$key = $value;
+            $doc = $this->example([$key => $value]);
             try {
                 $this->runner()->run($doc);
                 self::fail('Accepted invalid control');
-            } catch (InvalidGraph) {
+            } catch (InvalidControl $e) {
+                self::assertSame('b', $e->nodeId);
+                self::assertSame($key, $e->field);
                 self::assertSame(0, People::$calls);
                 self::assertSame(0, InspectorNode::$calls);
             }
@@ -202,17 +218,42 @@ final class SchemaTest extends TestCase
         foreach ([[], ['age' => 13] + $valid, ['age' => 1.5] + $valid, ['person' => new stdClass] + $valid, ['extra' => 1] + $valid] as $values) {
             BrokenResult::$result = $values;
             try {
-                $this->runner(BrokenResult::class)->run($this->doc());
+                $this->runner(BrokenResult::class)->run($this->example());
                 self::fail('Accepted invalid output');
-            } catch (InvalidGraph) {
+            } catch (InvalidControl|InvalidNodeOutput $e) {
+                if ($e instanceof InvalidControl) {
+                    self::assertSame(13, $values['age'] ?? null);
+                    self::assertSame('age', $e->field);
+                } else {
+                    self::assertSame('a', $e->nodeId);
+                    self::assertNotEmpty($e->output);
+                }
                 self::assertSame(0, InspectorNode::$calls);
             }
         }
     }
 
+    public function test_invalid_preview_names_the_node_and_output(): void
+    {
+        $port = new Output('person', Person::class, preview: static fn (Person $person) => $person);
+        try {
+            $port->present(new Person, 'a');
+            self::fail('Object preview was accepted');
+        } catch (InvalidNodeOutput $e) {
+            self::assertSame('a', $e->nodeId);
+            self::assertSame('person', $e->output);
+        }
+    }
+
+    public function test_duplicate_registration_has_its_own_error(): void
+    {
+        $this->expectException(InvalidRegistration::class);
+        new Registry([People::class, People::class]);
+    }
+
     public function test_discovery_validates_widget_defaults(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvalidNodeSchema::class);
         new NumberInput('qty', 0, 10, 2, 3);
     }
 }

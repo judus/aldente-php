@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Graph\UI;
 
+use Werft\Graph\Exceptions\InvalidNodeSchema;
 use Werft\Graph\Validation\TextLength;
 
 final readonly class Dropdown extends Control
@@ -13,7 +14,7 @@ final readonly class Dropdown extends Control
     {
         foreach ($options as $key => $title) {
             if (! self::validOption($key, $title)) {
-                throw new \LogicException('Use string keys and labels for options');
+                throw new InvalidNodeSchema('Use string keys and labels for options');
             }
         }
         parent::__construct($name, 'string', $default, $label, $connectable);
@@ -26,7 +27,7 @@ final readonly class Dropdown extends Control
 
     protected function allows(mixed $value): bool
     {
-        return isset($this->options[$value]);
+        return is_string($value) && isset($this->options[$value]);
     }
 
     protected function widget(): array
