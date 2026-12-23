@@ -11,13 +11,25 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Laravel\Mcp\Request as McpRequest;
+use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Opis\JsonSchema\Validator;
 use Orchestra\Testbench\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Werft\Graph\Catalog\Registry;
 use Werft\Laravel\Mcp\Ability;
+use Werft\Laravel\Mcp\Tools\CreateWorkflow;
+use Werft\Laravel\Mcp\Tools\DeleteWorkflow;
+use Werft\Laravel\Mcp\Tools\ListWorkflows;
+use Werft\Laravel\Mcp\Tools\TestNode;
+use Werft\Laravel\Mcp\WerftServer;
 use Werft\Laravel\WerftServiceProvider;
+
+final class DirectToolsServer extends Server
+{
+    protected array $tools = [ListWorkflows::class, CreateWorkflow::class, DeleteWorkflow::class, TestNode::class];
+}
 
 final class McpTest extends TestCase
 {
@@ -100,7 +112,10 @@ final class McpTest extends TestCase
 
     public function test_discovery_and_access(): void
     {
-        $this->rpc('tools/list')->assertOk()->assertJsonCount(6, 'result.tools');
+        $this->rpc('tools/list')->assertOk()->assertJsonPath('result.tools.*.name', [
+            'discover', 'get_documentation', 'query', 'execute', 'run', 'develop_node',
+        ]);
+        WerftServer::tool(ListWorkflows::class)->assertNotRegistered();
         $this->tool('discover')->assertJsonStructure(['result' => ['structuredContent' => ['topics', 'operations' => ['develop_node' => ['create_node']]]]]);
         $this->tool('get_documentation')->assertJsonPath('result.structuredContent.topic', 'overview');
         $this->operation('query', 'list_workflows')->assertJsonPath('result.structuredContent.total', 0);
@@ -111,6 +126,54 @@ final class McpTest extends TestCase
         $this->tool('get_documentation', ['topic' => 'tools.create_node'], true)->assertJsonPath('result.structuredContent.error.code', 'UNKNOWN_TOPIC');
         $this->asUser(3);
         $this->rpc('tools/list')->assertForbidden();
+    }
+
+    public function test_individual_laravel_tools_share_the_grouped_contract(): void
+    {
+        $spec = (new ListWorkflows)->toArray();
+        if (! isset($spec['inputSchema'], $spec['outputSchema'])) {
+            self::fail('ListWorkflows must advertise both schemas.');
+        }
+        $this->tool('get_documentation', ['topic' => 'tools.list_workflows'])
+            ->assertJsonPath('result.structuredContent.inputSchema', $spec['inputSchema'])
+            ->assertJsonPath('result.structuredContent.outputSchema', $spec['outputSchema']);
+
+        DirectToolsServer::tool(CreateWorkflow::class, [
+            'name' => 'Native',
+            'document' => ['format' => 1, 'root' => ['nodes' => [], 'cables' => []], 'definitions' => []],
+        ])->assertOk()->assertStructuredContentStructure(['id', 'revision']);
+        $grouped = $this->operation('query', 'list_workflows')->assertJsonPath('result.structuredContent.items.0.name', 'Native');
+        $items = $grouped->json('result.structuredContent');
+        self::assertIsArray($items);
+        DirectToolsServer::tool(ListWorkflows::class)->assertOk()->assertExactStructuredContent($items);
+
+        $invalid = ['offset' => -1];
+        $failure = $this->operation('query', 'list_workflows', $invalid, 'INVALID_ARGUMENTS');
+        DirectToolsServer::tool(ListWorkflows::class, $invalid)->assertHasErrors()
+            ->assertStructuredContentPath('error.code', 'INVALID_ARGUMENTS')
+            ->assertStructuredContentPath('error.topic', $this->field($failure, 'error.topic'));
+    }
+
+    public function test_direct_and_grouped_calls_enforce_each_ability_before_execution(): void
+    {
+        $delete = new DeleteWorkflow;
+        self::assertTrue($delete->eligibleForRegistration());
+        Gate::define(Ability::Delete, fn () => false);
+        Gate::define(Ability::Run, fn () => false);
+
+        DirectToolsServer::tools()->assertRegistered([ListWorkflows::class, CreateWorkflow::class])
+            ->assertNotRegistered([DeleteWorkflow::class, TestNode::class]);
+        DirectToolsServer::tool(DeleteWorkflow::class)->assertNotRegistered();
+        $this->tool('discover')->assertDontSee('delete_workflow')->assertDontSee('test_node');
+        $this->operation('execute', 'delete_workflow', [], 'INVALID_ARGUMENTS');
+        $denied = $delete->handle(new McpRequest);
+        self::assertSame('FORBIDDEN', data_get($denied->getStructuredContent(), 'error.code'));
+
+        $this->asUser(2);
+        DirectToolsServer::tool(CreateWorkflow::class)->assertNotRegistered();
+        DirectToolsServer::tool(ListWorkflows::class)->assertOk();
+        $this->asUser(3);
+        DirectToolsServer::tool(ListWorkflows::class)->assertNotRegistered();
     }
 
     /** @var array<string,true> */

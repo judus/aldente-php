@@ -142,3 +142,22 @@ foreach (\Werft\Laravel\Mcp\Ability::cases() as $ability) {
 Rebuild cached configuration and routes after changes. Connect a streamable HTTP MCP client to /werft/mcp under your configured prefix with the host bearer token over HTTPS. Studio workflow keys are scoped to the workflow REST API. Check tools/list and call discover and get_documentation with topic overview. Tool visibility follows the caller's gates.
 
 The six entry points are discover, get_documentation, query, execute, run and develop_node. Operations use a small envelope such as {"operation":"describe_node","arguments":{"type":"text_v1"}}. Read tools.<operation> for the inner schema and a tested example. The [handbook](resources/mcp/overview.md) covers [Studio](resources/mcp/studio.md), [backend](resources/mcp/backend.md), [node development](resources/mcp/nodes.lifecycle.md), [workflow editing](resources/mcp/workflows.editing.md) and [error recovery](resources/mcp/troubleshooting.md). The package tests run documented operations in an isolated Laravel host.
+
+### Register individual tools in a Laravel MCP server
+
+Each class under `Werft\Laravel\Mcp\Tools` extends Laravel's `Tool` through `WerftTool`. The Studio server registers two discovery tools and four groups. A host can register individual tools on its own authenticated server using the same gates.
+
+~~~php
+use Laravel\Mcp\Server;
+use Werft\Laravel\Mcp\Tools\ListWorkflows;
+use Werft\Laravel\Mcp\Tools\ReadWorkflow;
+
+final class WorkflowReader extends Server
+{
+    protected array $tools = [ListWorkflows::class, ReadWorkflow::class];
+}
+~~~
+
+Call `list_workflows` with `{"offset":25}` on this server. In Studio, call `query` with `{"operation":"list_workflows","arguments":{"offset":25}}`. Both calls use the same permission checks, argument validation, execution and error handling. The `operation` field selects a tool within a group. Studio's `discover` and `get_documentation` describe the grouped Studio catalog.
+
+To add a tool to Studio, extend `WerftTool`, define `schema()`, `outputSchema()` and the protected `execute()` method, declare additional abilities and set the side-effect hints. Add its class to the appropriate `ToolGroup` and a tested example to `resources/mcp/examples.json`. The handbook reads the schemas from the tool.
