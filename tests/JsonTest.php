@@ -67,6 +67,12 @@ final class JsonTest extends TestCase
         $encode->execute(new ExecutionContext('a', ['value' => (object) ['secret' => 'private'], 'pretty' => false], ['value']));
     }
 
+    public function test_unreadable_object_keys_fail_during_encoding(): void
+    {
+        $this->expectException(G\Exceptions\InvalidJson::class);
+        JsonDocument::fromValue(["\0invalid" => true]);
+    }
+
     public function test_text_fields_enforce_their_own_utf16_limit(): void
     {
         $field = new G\UI\TextInput('prompt', '', maxLength: 512);

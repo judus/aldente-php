@@ -30,7 +30,11 @@ final readonly class JsonDocument implements JsonSerializable
     public static function fromValue(mixed $value): self
     {
         try {
-            return new self(json_encode($value, self::FLAGS, 63));
+            $json = json_encode($value, self::FLAGS, 63);
+            // PHP can encode keys beginning with NUL that it cannot decode as object properties.
+            json_decode($json, false, 64, JSON_THROW_ON_ERROR);
+
+            return new self($json);
         } catch (JsonException $e) {
             throw new InvalidJson('Cannot encode JSON: '.$e->getMessage(), previous: $e);
         }

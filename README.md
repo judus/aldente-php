@@ -200,3 +200,26 @@ $results = $runner->run($workflow, ['message' => 'Hello']);
 ```
 
 The optional third argument is a closure receiving an `Execution\Frame` at each step boundary. A skipped node emits a single skipped frame. An application exception produces an error frame. If all receivers skip it, another frame marks the error unconsumed. Before execution, `outputs` is null. Afterward the frame contains validated outputs, including native PHP objects. `inspect()` returns scalar previews. Keep object references inside the process. A host can wait in the callback to pause before the next node. Each invocation gets fresh runtime values.
+
+## JSON documents and typed mapping
+
+`JsonDecode` parses a string into a `Werft\Graph\JsonDocument`. A snapshot preserves arrays, objects and null. Integers outside the PHP integer range become strings. Use `JsonExtract` to select a subtree by JSON Pointer. For example, `/0/name` reads the first row's name. Escape a slash as `~1` and a tilde as `~0`. An empty pointer selects the root. Missing paths and malformed JSON throw `InvalidJson` and can use `onError`. The `value` socket carries a new document. The `text` socket returns an unquoted string or the JSON encoding of other values.
+
+`JsonEncode` accepts a scalar, a document, a Collect list or an object implementing `JsonSerializable`. Review every field returned by `jsonSerialize()`. Encoding an ordinary string produces a quoted JSON string. To pretty-print existing JSON, decode and then encode with `pretty` enabled.
+
+For a domain mapper, declare `new Input('document', JsonDocument::class)` and `new Output('person', Person::class)`. Validate the selected values in the node before invoking the host's constructor. For a Person that takes a nonempty name, its execute method could be
+
+```php
+public function execute(ExecutionContextInterface $context): array
+{
+    $document = $context->getObject('document', JsonDocument::class);
+    $name = $document->at('/name');
+    if (! is_string($name) || trim($name) === '') {
+        throw new InvalidJson('Expected a nonempty string at /name.');
+    }
+
+    return ['person' => new Person($name)];
+}
+```
+
+Import `Werft\Graph\Exceptions\InvalidJson`. Any receiver accepting an interface implemented by Person can now consume this result. Keep the mapping in the host so JSON never chooses which PHP class to instantiate.
