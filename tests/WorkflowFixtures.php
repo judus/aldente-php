@@ -10,7 +10,7 @@ trait WorkflowFixtures
         return (object) ['id' => $id, 'type' => $type, 'position' => (object) ['x' => 0, 'y' => 0], 'values' => (object) $values];
     }
 
-    private function wire(string $from, string $to, string $input = 'text', string $output = 'result'): object
+    private function wire(string $from, string $to, string $input = 'text', string $output = 'result'): stdClass
     {
         return (object) ['from' => (object) ['node' => $from, 'port' => $output], 'to' => (object) ['node' => $to, 'port' => $input]];
     }

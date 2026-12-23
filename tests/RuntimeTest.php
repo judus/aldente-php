@@ -42,6 +42,19 @@ final class RuntimeTest extends TestCase
         $this->runner = new Runner(new Compiler(new Registry([Text::class, ChangeCase::class, Join::class, Length::class, Counted::class])), fn ($class) => new $class);
     }
 
+    public function test_geometry_is_validated_but_does_not_affect_execution(): void
+    {
+        $source = $this->block('a', 'text_v1', ['text' => 'layout']);
+        $source->size = (object) ['width' => 450, 'height' => 320];
+        $wire = $this->wire('a', 'b');
+        $wire->waypoints = [(object) ['x' => -50, 'y' => 25]];
+        $doc = $this->doc([$source, $this->block('b', 'case_v1')], [$wire], outputs: [$this->binding('text', 'b', 'result')]);
+        self::assertSame('LAYOUT', $this->runner->run($doc)[0]['value']);
+        $wire->waypoints = [(object) ['x' => 50]];
+        $this->expectException(InvalidGraph::class);
+        $this->runner->run($doc);
+    }
+
     public function test_nested_instances_and_overrides(): void
     {
         $source = $this->block('a', 'text_v1');
