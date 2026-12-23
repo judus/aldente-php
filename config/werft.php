@@ -9,6 +9,9 @@ use Werft\Graph\Nodes\ErrorDetails;
 use Werft\Graph\Nodes\FailWorkflow;
 use Werft\Graph\Nodes\IfElse;
 use Werft\Graph\Nodes\Join;
+use Werft\Graph\Nodes\JsonDecode;
+use Werft\Graph\Nodes\JsonEncode;
+use Werft\Graph\Nodes\JsonExtract;
 use Werft\Graph\Nodes\Length;
 use Werft\Graph\Nodes\Merge;
 use Werft\Graph\Nodes\OutputText;
@@ -32,8 +35,14 @@ return [
     'middleware' => ['auth'],
     // Set a private directory and define werft.editSource only for trusted developers.
     'source_directory' => null,
+    // Explicitly register DatabaseQuery and AiRequest below to enable these profiles.
+    'databases' => [],
+    'ai_services' => [],
     'nodes' => [
         Text::class,
+        JsonDecode::class,
+        JsonEncode::class,
+        JsonExtract::class,
         Join::class,
         ChangeCase::class,
         Length::class,

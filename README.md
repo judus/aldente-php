@@ -24,6 +24,33 @@ Implement `NodeInterface` with a pure static `getSchema(): NodeSchema` and `exec
 
 Use snake_case IDs and a positive version. Studio keys combine both (for example, repeat_text_v1). Changing the schema may invalidate saved workflows or published compositions. Refresh Studio after changing the catalog outside the editor.
 
+## Data and AI services
+
+The default registry includes `Werft\Graph\Nodes\JsonDecode`, `JsonEncode` and `JsonExtract`. If your host published a node list, register these classes there. Each service node is opt-in. Add `Werft\Laravel\Nodes\DatabaseQuery::class` or `Werft\Laravel\Nodes\AiRequest::class` to `nodes` and supply its profiles in `config/werft.php`. For example, the two profile entries below belong at the top level.
+
+```php
+'databases' => [
+    'reports' => ['label' => 'Reports', 'path' => storage_path('reports.sqlite')],
+],
+'ai_services' => [
+    'summary' => [
+        'label' => 'Summaries',
+        'model' => 'gpt-4.1-mini',
+        'key' => env('OPENAI_API_KEY'),
+    ],
+],
+```
+
+Use a lowercase letter followed by up to 63 lowercase letters, digits, hyphens or underscores for each alias. The first profile is the default. Keep aliases stable across deployments. The catalog exports aliases and labels. The host resolves paths, model names and credentials. Protect your configuration cache as you would `.env`.
+
+**Database Query** requires ext-sqlite3. Use a dedicated SQLite file with an absolute path. Profiles are read-only unless `writable` is explicitly true. Writable profiles can create the file and create, drop or modify tables and indexes. Each node runs one statement in its own connection. An accepted write commits independently of downstream execution. SQLite authorization denies operations such as ATTACH, PRAGMA and user transaction control. This feature is for trusted authors. It does not limit the cost of SQL computation.
+
+Use `SELECT :name AS name` with `{"name":"Ada"}` or `SELECT ? AS name` with `["Ada"]`. Connect variable data to `bindings` as JSON. Bind only scalars or null. Results are limited to 1,000 rows and 1 MiB, with unique column names and no BLOBs. Use a separate SELECT for returned rows. The outputs are `rows` (JsonDocument), `count` (rows returned) and `changes` (rows changed).
+
+**AI Request** sends `prompt` and optional `instructions` to the [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) with `store: false` and an output token limit of 16–8,192. It returns `text` and total `tokens`. Incomplete or missing text triggers a node error. The client makes one attempt and rejects redirects.
+
+Run permission grants access to all enabled profiles, including SQL writes and billable requests. Limit access accordingly. SQL, bindings and prompts can appear in workflows, snapshots, error contexts or inspection. Only pass data approved for the selected provider. Connect `onError` to Error Details for actionable messages and check side effects before retrying.
+
 ## HTTP boundary
 
 All paths are relative to the configured prefix. The web middleware group handles sessions and request forgery protection. Send Accept and Content-Type application/json for API requests. Write requests use the CSRF token from the Studio page.
