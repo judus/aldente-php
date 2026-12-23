@@ -9,7 +9,7 @@ use Werft\Graph\NodeInterface;
 use Werft\Graph\NodeSchema;
 use Werft\Graph\Output;
 use Werft\Graph\UI\Dropdown;
-use Werft\Graph\UI\TextInput;
+use Werft\Graph\UI\LineInput;
 use Werft\Laravel\Results\ResultWriter;
 
 abstract readonly class SaveFile implements NodeInterface
@@ -24,7 +24,7 @@ abstract readonly class SaveFile implements NodeInterface
         }
 
         return NodeSchema::create($id, name: $embed ? 'Save PNG' : 'Save Text', category: 'Results', inputs: [$input], controls: [
-            new TextInput('filename', default: $embed ? '<UUID>.png' : '<UUID>.txt'), new Dropdown('workflow', $modes, 'off', 'Workflow'),
+            new LineInput('filename', default: $embed ? '<UUID>.png' : '<UUID>.txt'), new Dropdown('workflow', $modes, 'off', 'Workflow'),
         ], outputs: [new Output('path', 'string')]);
     }
 }

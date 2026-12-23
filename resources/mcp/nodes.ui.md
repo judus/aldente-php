@@ -8,7 +8,9 @@ Import Werft\Graph\UI. Pass elements to NodeSchema::create in the controls list.
             new UI\Knob('gain', 0.0, 1.0, 0.1, 0.5),
         ]),
         new UI\Dropdown('mode', ['raw' => 'Raw', 'clean' => 'Clean'], 'raw'),
-        new UI\TextInput('title', default: 'Sample', connectable: true),
+        new UI\LineInput('title', default: 'Sample', connectable: true),
+        new UI\ColorInput('accent', default: '#60D3FB'),
+        new UI\TextInput('description', default: ''),
         new UI\Toggle('enabled', true),
     ])
 
