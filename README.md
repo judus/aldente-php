@@ -4,7 +4,7 @@ Standalone is a Laravel 13 application that loads the same werft/graph-laravel p
 
 ## Run from source
 
-Keep graph-php, graph-laravel, standalone, library, graph-model, backend and demo in sibling directories. The build uses PHP 8.3+, Composer, mbstring, PDO SQLite, Node 24 and npm. Chrome is used in the browser checks.
+Keep graph-php, graph-laravel, standalone, library, graph-model, backend and demo in sibling directories. The build uses PHP 8.3+, Composer, mbstring, PDO SQLite, ext-sqlite3, Node 24 and npm. Chrome is used in the browser checks.
 
 ```sh
 composer setup
@@ -20,6 +20,17 @@ Setup installs locked dependencies, builds the browser package and initializes t
 Open the node library or press Ctrl / Cmd K. Add Text and release its output cable on empty space to find compatible nodes. Connect Output text or expose an output in Workflow interface to publish results. Click Queue to run a snapshot. The inspector edits fields. Workflows, drafts and composition versions belong to the signed-in account. The browser poster demo remains independent.
 
 Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-node MyOperation` to extend the registry in this host. See the package README for the authoring contract. Register classes in config/werft.php, rebuild any configuration cache and reload Studio.
+
+## Query data and request AI text
+
+Studio reads named connections from `config/studio.php`. Each workflow selects an alias in a dropdown. Only the label and alias are published in the node catalog. Use a stable alias when rotating credentials. Changes apply after rebuilding any Laravel configuration cache and reloading Studio.
+
+- **Database Query** uses a separate persistent Scratch database in `storage/werft-query.sqlite`, created on first use. It allows writes. Keep Studio's account database private. Add a named profile with a label and an absolute path to an existing SQLite file for read-only access. Grant write access explicitly with `'writable' => true`.
+- **AI Request** uses OpenAI. Set `OPENAI_API_KEY` in the server environment or private `.env` and optionally change `WERFT_OPENAI_MODEL` from `gpt-4.1-mini`. Add profiles for other OpenAI models or keys under `ai_services`. The default service requires a key only when executed. Requests send the prompt and instructions to OpenAI and may incur charges.
+
+Only grant run access to people trusted with the configured data, writes and AI spending. Scratch is shared across this installation. Keep credentials out of controls, SQL and outputs. Workflows, snapshots, debugging and results can include those values.
+
+Try **Database Query → JSON Extract → Output text**. Leave the default SQL, wire `rows` to `document`, set the pointer to `/0/name` and wire `text` to Output text. Queue it to see `Werft`. To summarize selected rows, connect `rows` to **JSON Encode** and connect `json` to the AI **Prompt**. Set **Instructions** to `Summarize these rows in one sentence`. Review what will leave the server before queueing.
 
 ## Verify and package
 

@@ -5,6 +5,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.3",
+        "ext-sqlite3": "*",
         "laravel/framework": "^13.0",
         "laravel/sanctum": "^4.5",
         "werft/graph-laravel": "^0.10"

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Werft\Studio;
 
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
 use Werft\Laravel\Mcp\Ability;
+use Werft\Laravel\Nodes\AiRequest;
+use Werft\Laravel\Nodes\DatabaseQuery;
 use Werft\Studio\Console\McpKey;
 
 final class StudioServiceProvider extends ServiceProvider
@@ -34,7 +38,15 @@ final class StudioServiceProvider extends ServiceProvider
                 && $user->tokenCan($ability->tokenScope())
             );
         }
-        config(['werft.source_directory' => config('studio.nodes')]);
+        if (! App::configurationIsCached()) {
+            config([
+                'werft.source_directory' => config('studio.nodes'),
+                'werft.databases' => config('studio.databases'),
+                'werft.ai_services' => config('studio.ai_services'),
+            ]);
+            Config::push('werft.nodes', DatabaseQuery::class);
+            Config::push('werft.nodes', AiRequest::class);
+        }
         Gate::define('werft.issueKey', fn (User $user): bool => $user->getAuthIdentifier() === 1);
         Gate::define('werft.editSource', fn (User $user): bool => PHP_SAPI === 'cli-server' && $user->getAuthIdentifier() === 1 && LocalAccess::allows(request())
         );
