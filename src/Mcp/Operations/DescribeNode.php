@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Werft\Laravel\Mcp\Operations;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Facades\Gate;
 use Werft\Graph\Catalog\Registry;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
@@ -40,7 +40,7 @@ final class DescribeNode extends Operation
         );
         $result = ['type' => $type, 'spec' => $schema->spec()];
         $store = app(SourceStore::class);
-        if ($store->canEdit() && Gate::allows('werft.mcpSource') && isset($store->sourceNames()[$type])) {
+        if (Ability::Source->allowed() && isset($store->sourceNames()[$type])) {
             $result['source'] = $store->sourceNames()[$type];
         }
 

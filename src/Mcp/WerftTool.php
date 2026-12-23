@@ -19,7 +19,7 @@ abstract class WerftTool extends Tool
 
     public function shouldRegister(): bool
     {
-        return auth()->guard()->check() && Gate::allows('werft.mcp');
+        return auth()->guard()->check() && Ability::Read->allowed();
     }
 
     public function annotations(): array
@@ -42,7 +42,7 @@ abstract class WerftTool extends Tool
     {
         try {
             $actor = Actor::current();
-            Gate::authorize('werft.mcp');
+            Gate::authorize(Ability::Read);
 
             $schema = $this->toArray()['inputSchema'] ?? throw new \LogicException;
             $data = json_decode(json_encode((object) $request->all(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), false, 128, JSON_THROW_ON_ERROR);

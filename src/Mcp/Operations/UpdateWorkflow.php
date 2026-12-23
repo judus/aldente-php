@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werft\Laravel\Mcp\Operations;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
 use Werft\Laravel\Workspace\Identity;
@@ -16,7 +17,7 @@ final class UpdateWorkflow extends Operation
 
     protected string $description = 'Replace the complete saved graph and optionally rename it. Preserve all untouched nodes.';
 
-    protected array $abilities = ['werft.mcpWrite'];
+    protected array $abilities = [Ability::Write];
 
     public function inputs(JsonSchema $s): array
     {

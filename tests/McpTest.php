@@ -16,6 +16,7 @@ use Opis\JsonSchema\Validator;
 use Orchestra\Testbench\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Werft\Graph\Catalog\Registry;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\WerftServiceProvider;
 
 final class McpTest extends TestCase
@@ -45,8 +46,9 @@ final class McpTest extends TestCase
         Auth::viaRequest('test-agent', static fn (Request $request) => $request->bearerToken() === 'test-token' ? new GenericUser(['id' => 2]) : null);
         Storage::fake('local');
         self::assertSame(0, Artisan::call('migrate'));
-        foreach (['mcp', 'mcpWrite', 'mcpRun', 'mcpSource', 'mcpDelete', 'editSource'] as $ability) {
-            Gate::define('werft.'.$ability, fn (GenericUser $user) => $user->getAuthIdentifier() === 1 || $ability === 'mcp' && $user->getAuthIdentifier() === 2);
+        Gate::define('werft.editSource', fn (GenericUser $user) => $user->getAuthIdentifier() === 1);
+        foreach (Ability::cases() as $ability) {
+            Gate::define($ability, fn (GenericUser $user) => $user->getAuthIdentifier() === 1 || $ability === Ability::Read && $user->getAuthIdentifier() === 2);
         }
         $this->asUser(1);
     }

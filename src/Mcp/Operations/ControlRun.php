@@ -7,6 +7,7 @@ namespace Werft\Laravel\Mcp\Operations;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Execution\Run;
 use Werft\Laravel\Execution\RunControl;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
@@ -18,7 +19,7 @@ final class ControlRun extends Operation
 
     protected string $description = 'Pause, resume, step, cancel or adjust one breakpoint. Changes are cooperative.';
 
-    protected array $abilities = ['werft.mcpRun'];
+    protected array $abilities = [Ability::Run];
 
     public function inputs(JsonSchema $s): array
     {

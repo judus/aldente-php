@@ -120,10 +120,10 @@ Werft uses Laravel MCP over HTTP. The route is disabled by default. In a host wi
 Define Laravel gates in the host provider. For example, in a Sanctum app with a dedicated useWerft permission, require the host permission and a scoped personal access token for each capability. Use the same user model as Studio. This example assumes Sanctum is already installed.
 
 ~~~php
-foreach (['mcp', 'mcpWrite', 'mcpRun', 'mcpSource', 'mcpDelete'] as $ability) {
-    Gate::define('werft.'.$ability, static fn (User $user): bool =>
+foreach (\Werft\Laravel\Mcp\Ability::cases() as $ability) {
+    Gate::define($ability, static fn (User $user): bool =>
         $user->currentAccessToken() instanceof \Laravel\Sanctum\PersonalAccessToken
-        && $user->tokenCan('werft:'.$ability)
+        && $user->tokenCan($ability->tokenScope())
         && $user->can('useWerft')
     );
 }

@@ -6,6 +6,7 @@ namespace Werft\Laravel\Mcp\Operations;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Execution\RunQueue;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
@@ -18,7 +19,7 @@ final class RunWorkflow extends Operation
 
     protected string $description = 'Queue a saved snapshot and return run IDs. Real side effects. No automatic retry.';
 
-    protected array $abilities = ['werft.mcpRun'];
+    protected array $abilities = [Ability::Run];
 
     public function inputs(JsonSchema $s): array
     {

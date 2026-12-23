@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werft\Laravel\Mcp\Operations;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
 use Werft\Laravel\Workspace\Identity;
@@ -16,7 +17,7 @@ final class DeleteWorkflow extends Operation
 
     protected string $description = 'Delete a saved workflow and close its tab. Reject open drafts.';
 
-    protected array $abilities = ['werft.mcpWrite', 'werft.mcpDelete'];
+    protected array $abilities = [Ability::Write, Ability::Delete];
 
     public function inputs(JsonSchema $s): array
     {

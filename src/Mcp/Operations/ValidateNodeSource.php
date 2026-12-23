@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werft\Laravel\Mcp\Operations;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
 use Werft\Laravel\Source\NodeSource;
@@ -17,7 +18,7 @@ final class ValidateNodeSource extends Operation
 
     protected string $description = 'Run trusted schema code in PHP CLI without installing it. Include revision for an edit.';
 
-    protected array $abilities = ['werft.mcpSource'];
+    protected array $abilities = [Ability::Source];
 
     public function inputs(JsonSchema $s): array
     {

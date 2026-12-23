@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Werft\Graph\Catalog\Registry;
 use Werft\Laravel\Execution\NodeTest;
 use Werft\Laravel\Execution\RunQueue;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
@@ -21,7 +22,7 @@ final class TestNode extends Operation
 
     protected string $description = 'Queue a real single-node run. Scalar inputs only. Side effects are possible.';
 
-    protected array $abilities = ['werft.mcpSource', 'werft.mcpRun'];
+    protected array $abilities = [Ability::Source, Ability::Run];
 
     public function inputs(JsonSchema $s): array
     {

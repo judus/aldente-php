@@ -12,6 +12,7 @@ use Werft\Laravel\Http\Controllers\WorkflowController;
 use Werft\Laravel\Http\Controllers\WorkspaceController;
 use Werft\Laravel\Http\Middleware\Principal;
 use Werft\Laravel\Http\Middleware\WorkflowKey;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\WerftServer;
 
 $prefix = config('werft.prefix');
@@ -58,5 +59,5 @@ if (! is_array($mcp) || ! array_is_list($mcp) || array_filter($mcp, 'is_string')
 }
 if ($mcp !== []) {
     Mcp::web($prefix.'/mcp', WerftServer::class)
-        ->middleware([...$mcp, Principal::class, 'can:werft.mcp'])->name('werft.mcp');
+        ->middleware([...$mcp, Principal::class, 'can:'.Ability::Read->value])->name('werft.mcp');
 }

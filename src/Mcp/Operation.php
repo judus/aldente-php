@@ -6,8 +6,6 @@ namespace Werft\Laravel\Mcp;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\JsonSchema as Factory;
-use Illuminate\Support\Facades\Gate;
-use Werft\Laravel\Source\SourceStore;
 use Werft\Laravel\Workspace\Identity;
 
 abstract class Operation
@@ -16,7 +14,7 @@ abstract class Operation
 
     protected string $description;
 
-    /** @var list<string> */
+    /** @var list<Ability> */
     protected array $abilities = [];
 
     public function name(): string
@@ -32,10 +30,7 @@ abstract class Operation
     final public function available(): bool
     {
         foreach ($this->abilities as $ability) {
-            if (! Gate::allows($ability)) {
-                return false;
-            }
-            if ($ability === 'werft.mcpSource' && ! app(SourceStore::class)->canEdit()) {
+            if (! $ability->allowed()) {
                 return false;
             }
         }

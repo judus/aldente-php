@@ -7,6 +7,7 @@ namespace Werft\Laravel\Mcp\Operations;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
 use Werft\Laravel\Workspace\Identity;
@@ -17,7 +18,7 @@ final class GetNodeTemplate extends Operation
 
     protected string $description = 'Generate editable PHP from the Artisan stub. No file is created.';
 
-    protected array $abilities = ['werft.mcpSource'];
+    protected array $abilities = [Ability::Source];
 
     public function inputs(JsonSchema $s): array
     {

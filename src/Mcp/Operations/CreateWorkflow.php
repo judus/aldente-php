@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werft\Laravel\Mcp\Operations;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
 use Werft\Laravel\Workspace\Identity;
@@ -16,7 +17,7 @@ final class CreateWorkflow extends Operation
 
     protected string $description = 'Save a complete new graph. Omit revision only for an empty workspace.';
 
-    protected array $abilities = ['werft.mcpWrite'];
+    protected array $abilities = [Ability::Write];
 
     public function inputs(JsonSchema $s): array
     {

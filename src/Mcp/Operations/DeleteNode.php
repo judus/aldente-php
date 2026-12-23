@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werft\Laravel\Mcp\Operations;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
 use Werft\Laravel\Mcp\Operation;
 use Werft\Laravel\Source\NodeUsage;
@@ -17,7 +18,7 @@ final class DeleteNode extends Operation
 
     protected string $description = 'Remove an unused PHP class after checking every workspace and active run.';
 
-    protected array $abilities = ['werft.mcpSource', 'werft.mcpDelete'];
+    protected array $abilities = [Ability::Source, Ability::Delete];
 
     public function inputs(JsonSchema $s): array
     {
