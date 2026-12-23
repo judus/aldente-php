@@ -75,10 +75,18 @@ Issue a separate key per client after creating the Studio owner. For example, `p
 
 Grant `--source` only to trusted developers. Validation itself can run PHP on this computer. Denying dedicated delete operations does not sandbox arbitrary PHP.
 
-The host filters tools and operation names using the key's permissions at request time. Begin with `discover` and request `get_documentation` for one operation. In Codex the following entry uses a token supplied to the client process through the named environment variable.
+The host filters tools and operation names using the key's permissions at request time. Begin with `discover` and request `get_documentation` for one operation.
+
+### ChatGPT desktop and Codex
+
+In **Settings → MCP servers → Add server**, name the server `werft`, select **Streamable HTTP** and enter `http://127.0.0.1:8020/werft/mcp`. If you use a static header, set `Authorization` to `Bearer <token>` using the contents of the private file. This copies the secret into client configuration. A bearer token environment variable field expects the variable name only.
+
+To keep the key in its private file, you can instead add the following to `~/.codex/config.toml`. Substitute the absolute path printed by the key command. This example uses `jq` on Linux and the `local-agent` key issued above.
 
 ```toml
 [mcp_servers.werft]
 url = "http://127.0.0.1:8020/werft/mcp"
-bearer_token_env_var = "WERFT_MCP_TOKEN"
+http_headers_helper = "/usr/bin/jq -Rse '{Authorization: (\"Bearer \" + .)}' /absolute/path/to/standalone/storage/mcp/local-agent.token"
 ```
+
+Use one configuration method per server. Save, select **Restart** in MCP settings and check `/mcp` in the composer. The example key exposes `discover`, `get_documentation`, `query`, `execute` and `run`. See [OpenAI's MCP guide](https://developers.openai.com/codex/mcp/) for the shared desktop and CLI settings.

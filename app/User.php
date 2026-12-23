@@ -13,13 +13,5 @@ final class User extends Authenticatable
     /** @use HasApiTokens<HasAbilities> */
     use HasApiTokens;
 
-    public const MCP_ABILITIES = [
-        'read' => 'mcp',
-        'write' => 'mcpWrite',
-        'run' => 'mcpRun',
-        'source' => 'mcpSource',
-        'delete' => 'mcpDelete',
-    ];
-
     protected $hidden = ['password', 'remember_token'];
 }

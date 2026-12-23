@@ -7,6 +7,7 @@ namespace Werft\Studio\Console;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Studio\User;
 
 final class McpKey extends Command
@@ -64,9 +65,16 @@ final class McpKey extends Command
             return self::INVALID;
         }
         $abilities = [];
-        foreach (User::MCP_ABILITIES as $flag => $ability) {
-            if ($flag === 'read' || $this->option($flag)) {
-                $abilities[] = 'werft:'.$ability;
+        foreach (Ability::cases() as $ability) {
+            $requested = match ($ability) {
+                Ability::Read => true,
+                Ability::Write => $this->option('write'),
+                Ability::Run => $this->option('run'),
+                Ability::Source => $this->option('source'),
+                Ability::Delete => $this->option('delete'),
+            };
+            if ($requested) {
+                $abilities[] = $ability->tokenScope();
             }
         }
 

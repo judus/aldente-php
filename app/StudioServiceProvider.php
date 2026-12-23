@@ -7,6 +7,7 @@ namespace Werft\Studio;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
+use Werft\Laravel\Mcp\Ability;
 use Werft\Studio\Console\McpKey;
 
 final class StudioServiceProvider extends ServiceProvider
@@ -26,11 +27,11 @@ final class StudioServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([McpKey::class]);
         }
-        foreach (User::MCP_ABILITIES as $ability) {
-            Gate::define('werft.'.$ability, static fn (User $user): bool => $user->getAuthIdentifier() === 1
+        foreach (Ability::cases() as $ability) {
+            Gate::define($ability, static fn (User $user): bool => $user->getAuthIdentifier() === 1
                 && LocalAccess::allows(request())
                 && $user->currentAccessToken() instanceof PersonalAccessToken
-                && $user->tokenCan('werft:'.$ability)
+                && $user->tokenCan($ability->tokenScope())
             );
         }
         config(['werft.source_directory' => config('studio.nodes')]);
