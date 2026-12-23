@@ -11,7 +11,7 @@ final class Discover extends WerftTool
 {
     protected string $name = 'discover';
 
-    protected string $description = 'Find permitted operations and documentation. Filter by keyword to keep the response small.';
+    protected string $description = 'Find permitted tools and documentation. Filter by keyword to keep the response small.';
 
     public function schema(JsonSchema $schema): array
     {

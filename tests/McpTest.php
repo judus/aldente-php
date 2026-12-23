@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Mcp\Request as McpRequest;
-use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Opis\JsonSchema\Validator;
 use Orchestra\Testbench\TestCase;
@@ -25,11 +24,6 @@ use Werft\Laravel\Mcp\Tools\ListWorkflows;
 use Werft\Laravel\Mcp\Tools\TestNode;
 use Werft\Laravel\Mcp\WerftServer;
 use Werft\Laravel\WerftServiceProvider;
-
-final class DirectToolsServer extends Server
-{
-    protected array $tools = [ListWorkflows::class, CreateWorkflow::class, DeleteWorkflow::class, TestNode::class];
-}
 
 final class McpTest extends TestCase
 {
@@ -89,19 +83,10 @@ final class McpTest extends TestCase
 
     /** @param array<string,mixed> $arguments
      * @return TestResponse<Response> */
-    private function tool(string $name, array $arguments = [], bool $failure = false): TestResponse
+    private function tool(string $name, array $arguments = [], ?string $error = null): TestResponse
     {
         $response = $this->rpc('tools/call', ['name' => $name, 'arguments' => (object) $arguments])->assertOk();
-        self::assertSame($failure, $response->json('result.isError'), (string) $response->getContent());
-
-        return $response;
-    }
-
-    /** @param array<string,mixed> $args
-     * @return TestResponse<Response> */
-    private function operation(string $tool, string $operation, array $args = [], ?string $error = null): TestResponse
-    {
-        $response = $this->tool($tool, ['operation' => $operation, 'arguments' => (object) $args], $error !== null);
+        self::assertSame($error !== null, $response->json('result.isError'), (string) $response->getContent());
         if ($error !== null) {
             $response->assertJsonPath('result.structuredContent.error.code', $error);
             self::assertStringContainsString('get_documentation', (string) $response->getContent());
@@ -112,23 +97,33 @@ final class McpTest extends TestCase
 
     public function test_discovery_and_access(): void
     {
-        $this->rpc('tools/list')->assertOk()->assertJsonPath('result.tools.*.name', [
-            'discover', 'get_documentation', 'query', 'execute', 'run', 'develop_node',
-        ]);
-        WerftServer::tool(ListWorkflows::class)->assertNotRegistered();
-        $this->tool('discover')->assertJsonStructure(['result' => ['structuredContent' => ['topics', 'operations' => ['develop_node' => ['create_node']]]]]);
+        $this->assertCatalog(27);
+        $this->tool('discover', ['filter' => 'LIST_WORKFLOWS'])
+            ->assertJsonPath('result.structuredContent.tools', ['list_workflows' => (new ListWorkflows)->description()]);
         $this->tool('get_documentation')->assertJsonPath('result.structuredContent.topic', 'overview');
-        $this->operation('query', 'list_workflows')->assertJsonPath('result.structuredContent.total', 0);
-        $this->operation('query', 'read_workflow', ['id' => 'x'], 'INVALID_ARGUMENTS');
+        $this->tool('list_workflows')->assertJsonPath('result.structuredContent.total', 0);
+        $this->tool('read_workflow', ['id' => 'x'], 'INVALID_ARGUMENTS');
+        foreach (['query', 'execute', 'run', 'develop_node'] as $removed) {
+            $this->rpc('tools/call', ['name' => $removed])->assertJsonPath('error.code', -32602);
+        }
         $this->asUser(2);
-        $this->rpc('tools/list')->assertJsonCount(3, 'result.tools');
+        $this->assertCatalog(14);
         $this->tool('discover')->assertDontSee('create_node')->assertDontSee('read_node_source');
-        $this->tool('get_documentation', ['topic' => 'tools.create_node'], true)->assertJsonPath('result.structuredContent.error.code', 'UNKNOWN_TOPIC');
+        $this->tool('get_documentation', ['topic' => 'tools.create_node'], 'UNKNOWN_TOPIC');
         $this->asUser(3);
         $this->rpc('tools/list')->assertForbidden();
     }
 
-    public function test_individual_laravel_tools_share_the_grouped_contract(): void
+    private function assertCatalog(int $count): void
+    {
+        $list = $this->rpc('tools/list')->assertOk()->assertJsonCount($count, 'result.tools')->assertJsonMissingPath('result.nextCursor');
+        $names = $list->json('result.tools.*.name');
+        $descriptions = $this->tool('discover')->json('result.structuredContent.tools');
+        self::assertIsArray($descriptions);
+        self::assertSame($names, array_keys($descriptions));
+    }
+
+    public function test_native_tools_use_the_documented_schemas(): void
     {
         $spec = (new ListWorkflows)->toArray();
         if (! isset($spec['inputSchema'], $spec['outputSchema'])) {
@@ -138,42 +133,38 @@ final class McpTest extends TestCase
             ->assertJsonPath('result.structuredContent.inputSchema', $spec['inputSchema'])
             ->assertJsonPath('result.structuredContent.outputSchema', $spec['outputSchema']);
 
-        DirectToolsServer::tool(CreateWorkflow::class, [
+        WerftServer::tool(CreateWorkflow::class, [
             'name' => 'Native',
             'document' => ['format' => 1, 'root' => ['nodes' => [], 'cables' => []], 'definitions' => []],
         ])->assertOk()->assertStructuredContentStructure(['id', 'revision']);
-        $grouped = $this->operation('query', 'list_workflows')->assertJsonPath('result.structuredContent.items.0.name', 'Native');
-        $items = $grouped->json('result.structuredContent');
-        self::assertIsArray($items);
-        DirectToolsServer::tool(ListWorkflows::class)->assertOk()->assertExactStructuredContent($items);
-
-        $invalid = ['offset' => -1];
-        $failure = $this->operation('query', 'list_workflows', $invalid, 'INVALID_ARGUMENTS');
-        DirectToolsServer::tool(ListWorkflows::class, $invalid)->assertHasErrors()
+        WerftServer::tool(ListWorkflows::class)->assertOk()
+            ->assertStructuredContentPath('items.0.name', 'Native')
+            ->assertStructuredContentPath('total', 1);
+        WerftServer::tool(ListWorkflows::class, ['offset' => -1])->assertHasErrors()
             ->assertStructuredContentPath('error.code', 'INVALID_ARGUMENTS')
-            ->assertStructuredContentPath('error.topic', $this->field($failure, 'error.topic'));
+            ->assertStructuredContentPath('error.topic', 'tools.list_workflows');
     }
 
-    public function test_direct_and_grouped_calls_enforce_each_ability_before_execution(): void
+    public function test_tools_enforce_each_ability_before_execution(): void
     {
         $delete = new DeleteWorkflow;
         self::assertTrue($delete->eligibleForRegistration());
         Gate::define(Ability::Delete, fn () => false);
         Gate::define(Ability::Run, fn () => false);
 
-        DirectToolsServer::tools()->assertRegistered([ListWorkflows::class, CreateWorkflow::class])
+        WerftServer::tools()->assertRegistered([ListWorkflows::class, CreateWorkflow::class])
             ->assertNotRegistered([DeleteWorkflow::class, TestNode::class]);
-        DirectToolsServer::tool(DeleteWorkflow::class)->assertNotRegistered();
+        WerftServer::tool(DeleteWorkflow::class)->assertNotRegistered();
         $this->tool('discover')->assertDontSee('delete_workflow')->assertDontSee('test_node');
-        $this->operation('execute', 'delete_workflow', [], 'INVALID_ARGUMENTS');
+        $this->rpc('tools/call', ['name' => 'delete_workflow'])->assertJsonPath('error.code', -32602);
         $denied = $delete->handle(new McpRequest);
         self::assertSame('FORBIDDEN', data_get($denied->getStructuredContent(), 'error.code'));
 
         $this->asUser(2);
-        DirectToolsServer::tool(CreateWorkflow::class)->assertNotRegistered();
-        DirectToolsServer::tool(ListWorkflows::class)->assertOk();
+        WerftServer::tool(CreateWorkflow::class)->assertNotRegistered();
+        WerftServer::tool(ListWorkflows::class)->assertOk();
         $this->asUser(3);
-        DirectToolsServer::tool(ListWorkflows::class)->assertNotRegistered();
+        WerftServer::tool(ListWorkflows::class)->assertNotRegistered();
     }
 
     /** @var array<string,true> */
@@ -193,7 +184,7 @@ final class McpTest extends TestCase
     private function example(string $name, array $replace = []): TestResponse
     {
         $doc = $this->tool('get_documentation', ['topic' => 'tools.'.$name]);
-        $tool = $this->field($doc, 'tool');
+        self::assertSame($name, $this->field($doc, 'example.name'));
         $args = $doc->json('result.structuredContent.example.arguments');
         self::assertIsArray($args);
         $params = $replace;
@@ -203,12 +194,15 @@ final class McpTest extends TestCase
                 $params[$key] = $value;
             }
         }
-        $response = $this->operation($tool, $name, $params);
+        $response = $this->tool($name, $params);
         $body = json_decode((string) $response->getContent(), false, 128, JSON_THROW_ON_ERROR);
         $result = data_get($body, 'result.structuredContent');
         $schema = $doc->json('result.structuredContent.outputSchema');
-        $check = (new Validator)->validate($result, json_encode($schema, JSON_THROW_ON_ERROR));
-        self::assertTrue($check->isValid(), $name.' '.json_encode($result));
+        if (! in_array($name, ['discover', 'get_documentation'], true)) {
+            self::assertIsArray($schema);
+            $check = (new Validator)->validate($result, json_encode($schema, JSON_THROW_ON_ERROR));
+            self::assertTrue($check->isValid(), $name.' '.json_encode($result));
+        }
         $this->called[$name] = true;
 
         return $response;
@@ -216,24 +210,26 @@ final class McpTest extends TestCase
 
     public function test_the_documented_calls_execute_end_to_end(): void
     {
+        $this->example('discover')->assertJsonStructure(['result' => ['structuredContent' => ['tools' => ['list_workflows']]]]);
+        $this->example('get_documentation')->assertJsonPath('result.structuredContent.name', 'list_workflows');
         $this->example('list_node_types');
         $this->example('describe_node');
         $this->example('get_node_template')->assertSee('GreetingCard');
-        $this->operation('develop_node', 'validate_node_source', ['name' => 'Invalid', 'source' => '<?php class {'], 'INVALID_SOURCE')->assertSee('Line 1');
+        $this->tool('validate_node_source', ['name' => 'Invalid', 'source' => '<?php class {'], 'INVALID_SOURCE')->assertSee('Line 1');
         $this->example('validate_node_source')->assertJsonPath('result.structuredContent.type', 'greeting_card_v1');
         self::assertDirectoryDoesNotExist($this->directory);
         $created = $this->example('create_node');
         $hash = $this->field($created, 'revision');
         $read = $this->example('read_node_source');
         $read->assertJsonPath('result.structuredContent.revision', $hash);
-        $this->operation('develop_node', 'create_node', ['name' => 'GreetingCard', 'source' => $this->field($read, 'source')], 'SOURCE_CONFLICT');
+        $this->tool('create_node', ['name' => 'GreetingCard', 'source' => $this->field($read, 'source')], 'SOURCE_CONFLICT');
         $job = $this->field($this->example('test_node'), 'run');
-        $this->operation('develop_node', 'delete_node', ['name' => 'GreetingCard', 'revision' => $hash], 'NODE_IN_USE');
+        $this->tool('delete_node', ['name' => 'GreetingCard', 'revision' => $hash], 'NODE_IN_USE');
         self::assertSame(0, Artisan::call('werft:work', ['--once' => true]));
         $this->example('inspect_run', ['id' => $job])->assertJsonPath('result.structuredContent.run.outputs.0.value', 'Hello Werft');
         $changed = $this->field($this->example('update_node', ['revision' => $hash]), 'revision');
         self::assertNotSame($hash, $changed);
-        $this->operation('develop_node', 'update_node', ['revision' => $hash, 'name' => 'GreetingCard', 'source' => $this->field($read, 'source')], 'SOURCE_CONFLICT');
+        $this->tool('update_node', ['revision' => $hash, 'name' => 'GreetingCard', 'source' => $this->field($read, 'source')], 'SOURCE_CONFLICT');
         $this->example('delete_node', ['revision' => $changed]);
         self::assertFileDoesNotExist($this->directory.'/GreetingCard.php');
 
@@ -243,9 +239,9 @@ final class McpTest extends TestCase
         $id = $this->field($first, 'id');
         $revision = $this->field($first, 'revision');
         $this->example('read_workflow', compact('id'));
-        $this->operation('query', 'validate_workflow', compact('id') + ['inputs' => ['message' => 'Ready']])->assertJsonPath('result.structuredContent.interface.inputs.0.name', 'message');
+        $this->tool('validate_workflow', compact('id') + ['inputs' => ['message' => 'Ready']])->assertJsonPath('result.structuredContent.interface.inputs.0.name', 'message');
         $edited = $this->example('update_workflow', compact('id', 'revision'));
-        $this->operation('execute', 'delete_workflow', compact('id', 'revision'), 'STALE_WORKSPACE');
+        $this->tool('delete_workflow', compact('id', 'revision'), 'STALE_WORKSPACE');
         $revision = $this->field($edited, 'revision');
         $release = $this->example('publish_composition', compact('id', 'revision'));
         $this->example('read_composition', ['entry' => $this->field($release, 'entry')]);
@@ -266,9 +262,9 @@ final class McpTest extends TestCase
         $this->example('read_result', ['id' => $result])->assertJsonPath('result.structuredContent.base64', base64_encode('Hello from MCP'));
         $this->example('read_result', ['id' => $result, 'kind' => 'workflow']);
         $this->asUser(2);
-        $this->operation('query', 'inspect_run', ['id' => $run], 'NOT_FOUND');
-        $this->operation('query', 'read_result', ['id' => $result], 'NOT_FOUND');
-        $this->operation('query', 'read_workflow', compact('id'), 'NOT_FOUND');
+        $this->tool('inspect_run', ['id' => $run], 'NOT_FOUND');
+        $this->tool('read_result', ['id' => $result], 'NOT_FOUND');
+        $this->tool('read_workflow', compact('id'), 'NOT_FOUND');
         $this->asUser(1);
         $second = $this->example('create_workflow', ['name' => 'Another', 'revision' => $revision]);
         $revision = $this->field($second, 'revision');
@@ -289,31 +285,30 @@ final class McpTest extends TestCase
             $this->tool('get_documentation', compact('topic'))->assertJsonPath('result.structuredContent.topic', $topic);
         }
         $this->tool('get_documentation', ['topic' => 'workflows.schema'])->assertJsonPath('result.structuredContent.schema.properties.format.const', 1);
-        $groups = $index->json('result.structuredContent.operations');
-        self::assertIsArray($groups);
-        foreach ($groups as $tool => $operations) {
-            self::assertIsString($tool);
-            self::assertIsArray($operations);
-            foreach (array_keys($operations) as $operation) {
-                self::assertIsString($operation);
-                $this->tool('get_documentation', ['topic' => 'tools.'.$operation])->assertJsonPath('result.structuredContent.tool', $tool);
-                $response = $this->operation($tool, $operation, ['unknownArgument' => true], 'INVALID_ARGUMENTS');
-                $response->assertJsonPath('result.structuredContent.error.topic', 'tools.'.$operation);
-            }
+        $catalog = $index->json('result.structuredContent.tools');
+        self::assertIsArray($catalog);
+        foreach ($catalog as $name => $description) {
+            self::assertIsString($name);
+            $this->tool('get_documentation', ['topic' => 'tools.'.$name])
+                ->assertJsonPath('result.structuredContent.name', $name)
+                ->assertJsonPath('result.structuredContent.description', $description)
+                ->assertJsonPath('result.structuredContent.example.name', $name);
+            $response = $this->tool($name, ['unknownArgument' => true], 'INVALID_ARGUMENTS');
+            $response->assertJsonPath('result.structuredContent.error.topic', 'tools.'.$name);
         }
         Auth::logout();
         $this->rpc('tools/list')->assertUnauthorized();
         $this->withToken('test-token');
-        $this->rpc('tools/list')->assertOk()->assertJsonCount(3, 'result.tools');
-        $this->operation('query', 'list_workflows')->assertJsonPath('result.structuredContent.total', 0);
+        $this->assertCatalog(14);
+        $this->tool('list_workflows')->assertJsonPath('result.structuredContent.total', 0);
     }
 
     public function test_php_requires_both_permissions_and_workflow_writes_cannot_install_it(): void
     {
         Gate::define('werft.editSource', fn () => false);
         $this->tool('discover')->assertDontSee('read_node_source')->assertDontSee('create_node');
-        $this->tool('execute', ['operation' => 'create_node', 'arguments' => ['name' => 'Nope', 'source' => '<?php']], true);
-        $this->rpc('tools/call', ['name' => 'develop_node', 'arguments' => ['operation' => 'create_node']])->assertJsonStructure(['error' => ['code']]);
+        $this->rpc('tools/call', ['name' => 'create_node', 'arguments' => ['name' => 'Nope', 'source' => '<?php']])
+            ->assertJsonPath('error.code', -32602);
         self::assertDirectoryDoesNotExist($this->directory);
     }
 
@@ -324,8 +319,8 @@ final class McpTest extends TestCase
         $space = ['active' => $id, 'open' => [$id], 'files' => [['id' => $id, 'modified' => 1, 'name' => 'Sketch', 'favorite' => true, 'saved' => $doc, 'draft' => $doc]], 'releases' => []];
         $revision = $this->putJson('/editor/workspace', $space)->assertOk()->json('revision');
         self::assertIsString($revision);
-        $this->operation('execute', 'update_workflow', compact('id', 'revision') + ['document' => $doc], 'INVALID_WORKSPACE')->assertSee('Studio draft');
-        $this->operation('query', 'read_workflow', ['id' => $id, 'version' => 'draft'])->assertJsonPath('result.structuredContent.hasDraft', true);
+        $this->tool('update_workflow', compact('id', 'revision') + ['document' => $doc], 'INVALID_WORKSPACE')->assertSee('Studio draft');
+        $this->tool('read_workflow', ['id' => $id, 'version' => 'draft'])->assertJsonPath('result.structuredContent.hasDraft', true);
         $this->getJson('/editor/workspace')->assertJsonPath('revision', $revision);
     }
 
@@ -333,12 +328,12 @@ final class McpTest extends TestCase
     {
         $node = ['type' => 'length_v1', 'values' => (object) [], 'position' => ['x' => 0, 'y' => 0]];
         $document = ['format' => 1, 'root' => ['nodes' => [['id' => 'a'] + $node, ['id' => 'b'] + $node], 'cables' => []], 'definitions' => []];
-        $this->operation('query', 'validate_workflow', ['document' => $document, 'inputs' => (object) []], 'MISSING_INPUT')->assertJsonPath('result.structuredContent.error.context.field', 'text');
+        $this->tool('validate_workflow', ['document' => $document, 'inputs' => (object) []], 'MISSING_INPUT')->assertJsonPath('result.structuredContent.error.context.field', 'text');
         $document['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'result'], 'to' => ['node' => 'b', 'port' => 'text']];
-        $bad = $this->operation('query', 'validate_workflow', compact('document'), 'INCOMPATIBLE_SOCKET_TYPES');
+        $bad = $this->tool('validate_workflow', compact('document'), 'INCOMPATIBLE_SOCKET_TYPES');
         $bad->assertJsonPath('result.structuredContent.error.context.from', 'a.result')->assertJsonPath('result.structuredContent.error.context.to', 'b.text')->assertJsonPath('result.structuredContent.error.context.actual', 'int')->assertJsonPath('result.structuredContent.error.context.expected', 'string')->assertJsonPath('result.structuredContent.error.retry', 'correct_input');
         unset($document['root']['nodes'][1]['position']);
-        $bad = $this->operation('query', 'validate_workflow', compact('document'), 'INVALID_GRAPH');
+        $bad = $this->tool('validate_workflow', compact('document'), 'INVALID_GRAPH');
         self::assertStringContainsString('/root/nodes/1', $this->field($bad, 'error.message'));
         $this->assertDatabaseCount('werft_runs', 0);
     }
@@ -346,7 +341,7 @@ final class McpTest extends TestCase
     public function test_unexpected_host_failure_reports_a_reference_without_disclosing_details(): void
     {
         app()->bind(Registry::class, fn () => throw new RuntimeException('private diagnostic'));
-        $result = $this->operation('query', 'list_node_types', [], 'HOST_ERROR');
+        $result = $this->tool('list_node_types', [], 'HOST_ERROR');
         $result->assertDontSee('private diagnostic')->assertJsonPath('result.structuredContent.error.retry', 'stop');
         self::assertTrue(Str::isUuid($this->field($result, 'error.context.reference')));
     }

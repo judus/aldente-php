@@ -1,4 +1,10 @@
 {
+  "discover": {
+    "filter": "workflow"
+  },
+  "get_documentation": {
+    "topic": "tools.list_workflows"
+  },
   "list_node_types": {
     "filter": "text"
   },

@@ -111,8 +111,8 @@ final class Diagnostics
             ),
             $error instanceof AuthorizationException, $error instanceof HttpExceptionInterface && $error->getStatusCode() === 403 => new AgentException(
                 'FORBIDDEN',
-                'This operation requires additional permission.',
-                'Use discover to see permitted operations.',
+                'This tool requires additional permission.',
+                'Use discover to see permitted tools.',
                 'access',
                 RetryPolicy::Permission,
             ),

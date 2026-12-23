@@ -11,7 +11,7 @@ final class GetDocumentation extends WerftTool
 {
     protected string $name = 'get_documentation';
 
-    protected string $description = 'Read a focused topic or tools.<operation> for the exact schema and usage example. Defaults to overview.';
+    protected string $description = 'Read a focused topic or tools.<name> for the exact schema and usage example. Defaults to overview.';
 
     public function schema(JsonSchema $schema): array
     {

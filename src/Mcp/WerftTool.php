@@ -51,28 +51,23 @@ abstract class WerftTool extends Tool
     /** @return array<string,mixed> */
     abstract protected function execute(Arguments $args, Identity $actor): array;
 
-    /** @return array<string,mixed> */
-    final protected function invoke(\stdClass $data, Identity $actor): array
-    {
-        if (! $this->shouldRegister()) {
-            throw new AuthorizationException;
-        }
-
-        $schema = $this->toArray()['inputSchema'] ?? throw new \LogicException;
-
-        return $this->execute(Arguments::parse($data, $schema, $this->name()), $actor);
-    }
-
     final public function handle(Request $request): ResponseFactory
     {
         try {
+            if (! $this->shouldRegister()) {
+                throw new AuthorizationException;
+            }
+
             $actor = Identity::current();
             $data = json_decode(json_encode((object) $request->all(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), false, 128, JSON_THROW_ON_ERROR);
             if (! $data instanceof \stdClass) {
                 throw new \LogicException;
             }
 
-            return Response::structured($this->invoke($data, $actor));
+            $schema = $this->toArray()['inputSchema'] ?? throw new \LogicException;
+            $args = Arguments::parse($data, $schema, $this->name());
+
+            return Response::structured($this->execute($args, $actor));
         } catch (\Throwable $e) {
             return Diagnostics::explain($e, $this->name())->response();
         }

@@ -39,23 +39,18 @@ final class Handbook
     /** @return array<string,mixed> */
     public function index(string $filter): array
     {
-        $operations = [];
+        $tools = [];
         foreach ($this->tools() as $tool) {
-            if (! $tool instanceof ToolGroup) {
-                continue;
-            }
-            foreach ($tool->availableTools() as $name => $child) {
-                if (mb_stripos($name.' '.$child->description().' '.$tool->name(), $filter) !== false) {
-                    $operations[$tool->name()][$name] = $child->description();
-                }
+            if (mb_stripos($tool->name().' '.$tool->description(), $filter) !== false) {
+                $tools[$tool->name()] = $tool->description();
             }
         }
         $topics = array_values(array_filter(array_keys($this->topics()), fn ($topic) => mb_stripos($topic, $filter) !== false));
 
         return [
-            'operations' => (object) $operations,
+            'tools' => (object) $tools,
             'topics' => $topics,
-            'reference' => 'get_documentation(topic="tools.<operation>")',
+            'reference' => 'get_documentation(topic="tools.<name>")',
         ];
     }
 
@@ -70,44 +65,25 @@ final class Handbook
             return ['topic' => $topic, 'text' => File::get($file)];
         }
         foreach ($this->tools() as $tool) {
-            if ($topic === 'tools.'.$tool->name()) {
-                return [
-                    'tool' => $tool->toArray(),
-                    'usage' => 'Use discover to list operations. Ask for tools.<operation> for the inner arguments.',
-                ];
-            }
-            if (! $tool instanceof ToolGroup) {
+            $name = $tool->name();
+            if ($topic !== 'tools.'.$name) {
                 continue;
             }
-            foreach ($tool->availableTools() as $name => $child) {
-                if ($topic !== 'tools.'.$name) {
-                    continue;
-                }
-                $examples = json_decode(File::get(self::ROOT.'examples.json'), false, 64, JSON_THROW_ON_ERROR);
-                if (! $examples instanceof \stdClass || ! isset($examples->$name)) {
-                    throw new \LogicException('Missing Werft operation example.');
-                }
 
-                $spec = $child->toArray();
-                if (! isset($spec['inputSchema'], $spec['outputSchema'])) {
-                    throw new \LogicException("Missing MCP schema for $name.");
-                }
-
-                return [
-                    'tool' => $tool->name(),
-                    'operation' => $name,
-                    'description' => $child->description(),
-                    'inputSchema' => $spec['inputSchema'],
-                    'outputSchema' => $spec['outputSchema'],
-                    'example' => ['operation' => $name, 'arguments' => $examples->$name],
-                    'note' => 'Substitute live IDs, revisions and source. Read troubleshooting for the error envelope.',
-                ];
+            $examples = json_decode(File::get(self::ROOT.'examples.json'), false, 64, JSON_THROW_ON_ERROR);
+            if (! $examples instanceof \stdClass || ! ($examples->$name ?? null) instanceof \stdClass) {
+                throw new \LogicException("Missing MCP tool example for $name.");
             }
+
+            return $tool->toArray() + [
+                'example' => ['name' => $name, 'arguments' => $examples->$name],
+                'note' => 'Use the example as tools/call params. Substitute live IDs, revisions and source. Read troubleshooting for the error envelope.',
+            ];
         }
         throw new AgentException(
             'UNKNOWN_TOPIC',
             'No matching documentation is available.',
-            'Call discover and choose an exact topic or tools.<operation> from the permitted list.',
+            'Call discover and choose an exact topic or tools.<name> from the permitted list.',
             'overview',
         );
     }
