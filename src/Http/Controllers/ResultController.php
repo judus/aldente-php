@@ -47,7 +47,7 @@ final class ResultController
                 if (! is_string($pattern)) {
                     throw new InvalidGraph('Expected a filename');
                 }
-                $name = ResultPath::render($pattern, $now, (string) Str::uuid());
+                $name = $step->operation->class::target($pattern, $now, (string) Str::uuid());
                 if (str_contains($pattern, '<UUID>')) {
                     continue;
                 }

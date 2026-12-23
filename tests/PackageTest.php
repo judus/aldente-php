@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Werft\Graph;
 use Werft\Laravel\Exceptions\WorkspaceStorageException;
 use Werft\Laravel\Execution\Run;
+use Werft\Laravel\Nodes\PreviewPdf;
+use Werft\Laravel\Nodes\SavePdf;
 use Werft\Laravel\Nodes\SaveText;
 use Werft\Laravel\Source\SourceStore;
 use Werft\Laravel\WerftServiceProvider;
@@ -48,6 +50,21 @@ final class BadGreeting implements Graph\NodeInterface
     }
 }
 
+final class PdfFixture implements Graph\NodeInterface
+{
+    public const string BYTES = "%PDF-1.7\n\xff\x00private\n%%EOF\n";
+
+    public static function getSchema(): Graph\NodeSchema
+    {
+        return Graph\NodeSchema::create('pdf_fixture', outputs: [Graph\PdfDocument::output()]);
+    }
+
+    public function execute(Graph\ExecutionContextInterface $context): array
+    {
+        return ['pdf' => new Graph\PdfDocument(self::BYTES)];
+    }
+}
+
 final class PackageTest extends TestCase
 {
     protected function getPackageProviders($app): array
@@ -60,6 +77,7 @@ final class PackageTest extends TestCase
         $config = $app->make(Repository::class);
         $config->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
         $config->set('database.default', 'testing');
+        $config->set('database.connections.testing.foreign_key_constraints', true);
         $config->set('werft.prefix', 'internal/flows');
         $config->set('werft.nodes', [Greeting::class]);
         $app->instance(DateTimeImmutable::class, new DateTimeImmutable('2026-01-01'));
@@ -233,6 +251,39 @@ final class PackageTest extends TestCase
         self::assertSame([], $run->detail(false)['outputs']);
         self::assertNull($run->snapshot);
         self::assertNull($run->inspection);
+    }
+
+    public function test_pdf_preview_is_private_encrypted_and_expires_with_its_run(): void
+    {
+        $this->asUser(1);
+        $disk = Storage::fake('local');
+        config(['werft.nodes' => [PdfFixture::class, PreviewPdf::class, SavePdf::class]]);
+        $doc = $this->graph('pdf_fixture_v1');
+        $doc['root']['nodes'][0]['values'] = new stdClass;
+        $doc['root']['nodes'][] = ['id' => 'b', 'type' => 'preview_pdf_v1', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) ['pause' => false]];
+        $doc['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'pdf'], 'to' => ['node' => 'b', 'port' => 'document']];
+        $url = '/internal/flows/runs';
+        $request = ['workflow' => (string) Str::uuid(), 'name' => 'Review', 'document' => $doc];
+        $id = $this->postJson($url, $request)->assertAccepted()->json('id');
+        $other = $this->postJson($url, $request)->assertAccepted()->json('id');
+        Artisan::call('werft:work', ['--once' => true]);
+        self::assertIsString($id);
+        self::assertIsString($other);
+        $preview = $this->getJson("$url/$id")->assertJsonPath('status', 'completed')->assertJsonPath('pdfPreviews.0.node', 'b')->assertJsonPath('outputs', [])->assertDontSee('private')->json('pdfPreviews.0.id');
+        self::assertSame([], $disk->allFiles('werft/results'));
+        self::assertNotSame(PdfFixture::BYTES, DB::table('werft_pdf_previews')->value('contents'));
+        self::assertIsString($preview);
+        $path = "$url/$id/previews/$preview";
+        $this->get($path)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertContent(PdfFixture::BYTES);
+        $this->get("$url/$other/previews/$preview")->assertNotFound();
+        $this->asUser(2);
+        $this->get($path)->assertNotFound();
+        Run::query()->where('uuid', $id)->delete();
+        $this->assertDatabaseCount('werft_pdf_previews', 0);
+        $this->asUser(1);
+        $request['document']['root']['nodes'][] = ['id' => 'c', 'type' => 'save_pdf_v1', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) ['filename' => 'invalid.txt']];
+        $request['document']['root']['cables'][] = ['from' => ['node' => 'b', 'port' => 'pdf'], 'to' => ['node' => 'c', 'port' => 'pdf']];
+        $this->postJson($url, $request)->assertUnprocessable()->assertJsonPath('message', 'The result filename must end in .pdf');
     }
 
     public function test_save_templates_overwrite_isolated_paths_and_recovery_tracks_the_exact_run(): void

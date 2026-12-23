@@ -38,6 +38,7 @@ Route::prefix($prefix)->name('werft.')->group(function () use ($middleware) {
         Route::get('results/{uuid}/{kind}', [ResultController::class, 'download'])->whereUuid('uuid')->whereIn('kind', ['file', 'workflow']);
         Route::post('runs', [RunController::class, 'submit']);
         Route::get('runs', [RunController::class, 'index']);
+        Route::get('runs/{uuid}/previews/{preview}', [RunController::class, 'pdf'])->whereUuid('uuid')->whereUuid('preview');
         Route::get('runs/{uuid}', [RunController::class, 'show'])->whereUuid('uuid');
         Route::post('runs/{uuid}/{action}', [RunController::class, 'command'])->whereUuid('uuid')->whereIn('action', ['pause', 'resume', 'step', 'cancel', 'breakpoints']);
         Route::match(['POST', 'DELETE'], 'workflows/{workflow}/key', [WorkflowController::class, 'key'])->whereUuid('workflow');

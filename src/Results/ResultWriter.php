@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 use Werft\Graph\ExecutionContextInterface;
+use Werft\Graph\PdfDocument;
 use Werft\Laravel\Exceptions\ResultStorageException;
 use Werft\Laravel\Execution\Run;
 
@@ -20,6 +21,11 @@ final readonly class ResultWriter
     public function text(ExecutionContextInterface $context, string $text): string
     {
         return $this->save($context, $text);
+    }
+
+    public function pdf(ExecutionContextInterface $context, PdfDocument $pdf): string
+    {
+        return $this->save($context, $pdf->bytes);
     }
 
     public function png(ExecutionContextInterface $context, \GdImage $image): string

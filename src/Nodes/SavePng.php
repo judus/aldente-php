@@ -12,7 +12,7 @@ final readonly class SavePng extends SaveFile
 {
     public static function getSchema(): NodeSchema
     {
-        return self::schema('save_png', new Input('image', \GdImage::class), true);
+        return self::schema('save_png', 'Save PNG', 'png', new Input('image', \GdImage::class), true);
     }
 
     public function execute(ExecutionContextInterface $context): array

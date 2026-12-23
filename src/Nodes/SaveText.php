@@ -12,7 +12,7 @@ final readonly class SaveText extends SaveFile
 {
     public static function getSchema(): NodeSchema
     {
-        return self::schema('save_text', new Input('text', 'string'), false);
+        return self::schema('save_text', 'Save Text', 'txt', new Input('text', 'string'), false);
     }
 
     public function execute(ExecutionContextInterface $context): array

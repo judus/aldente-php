@@ -11,7 +11,6 @@ use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Compilation\Plan;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Laravel\Nodes\SaveFile;
-use Werft\Laravel\Results\ResultPath;
 use Werft\Laravel\Source\SourceStore;
 
 final readonly class RunQueue
@@ -44,7 +43,7 @@ final readonly class RunQueue
                 if (! is_string($pattern)) {
                     throw new InvalidGraph('Expected a filename');
                 }
-                ResultPath::render($pattern, now(), (string) Str::uuid());
+                $step->operation->class::target($pattern, now(), (string) Str::uuid());
             }
         }
 

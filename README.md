@@ -106,6 +106,14 @@ Studio accepts `exceptions` set to `never` (default), `unhandled` or `all` when 
 
 A run that finishes after routing an exception has terminal status `completed_with_errors`. An unhandled exception or Fail Workflow ends the run as `failed`. Workflow keys receive the status and published results. The trace and inspection values are private. Review any Error Details fields before connecting them to Output text or workflow outputs. Log Error forwards the original exception to the host logger.
 
+## Review a PDF before saving
+
+Run `php artisan migrate` with foreign keys enabled. If your host publishes its node list, register `Werft\Laravel\Nodes\PreviewPdf` and `Werft\Laravel\Nodes\SavePdf` and rebuild cached configuration. Rebuild Studio assets and restart the worker when deploying.
+
+Connect the renderer's `Werft\Graph\PdfDocument` output to **Preview PDF** and wire the preview's output to **Save PDF**. Queue manually. With **Wait for review** enabled, the worker pauses after preview. **Continue** passes the reviewed bytes to Save PDF. **Cancel** or the inspection timeout stops downstream execution. Edits apply on the next Queue. A parallel save branch can execute before review. For unattended runs disable the wait or connect directly to Save PDF.
+
+Preview data is encrypted in the database, capped at 16 MiB total per run and removed with run history (24 hours by default), including cancelled runs. Only the owning Studio user can fetch the preview. The private viewer renders one page at a time. Save PDF requires a `.pdf` filename and supports an optional JSON sidecar.
+
 ## Saved files and workflow recovery
 
 Run `php artisan migrate` to create the results index. On hosts with published configuration, register the desired save nodes in `werft.nodes`. **Save Text** accepts a string. **Save PNG** accepts a native `GdImage` and requires PHP GD in both the web and worker processes. Each returns the path relative to Laravel's private local disk. Workers and the web app must share that disk, with file locking, hard links and atomic rename available.

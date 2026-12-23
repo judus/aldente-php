@@ -14,14 +14,18 @@ use Werft\Graph\Execution\Frame;
 use Werft\Graph\Execution\Runner;
 use Werft\Graph\Nodes\OutputText;
 use Werft\Graph\Nodes\PreviewText;
+use Werft\Graph\PdfDocument;
 use Werft\Laravel\Exceptions\RunCancelled;
 use Werft\Laravel\Exceptions\StudioConfigurationException;
+use Werft\Laravel\Nodes\PreviewPdf;
 use Werft\Laravel\Results\ResultWriter;
 
 /** A fresh PHP process owns one invocation and all live values, including during inspection. */
 final class Worker
 {
     private bool $step = false;
+
+    private int $previewBytes = 0;
 
     private int $done = 0;
 
@@ -128,9 +132,22 @@ final class Worker
         } elseif ($frame->skipped) {
             $this->trace[$frame->id] = 'skipped';
         }
+        $review = false;
         $class = $frame->step->operation->class;
         if ($frame->outputs !== null) {
             $this->done++;
+            if ($phase === 'after' && $class === PreviewPdf::class) {
+                $pdf = $frame->outputs['pdf'];
+                if (! $pdf instanceof PdfDocument) {
+                    throw new StudioConfigurationException('Expected a PDF');
+                }
+                $this->previewBytes += strlen($pdf->bytes);
+                if ($this->previewBytes > 16 * 1024 * 1024) {
+                    throw new OutputLimitExceeded($frame->id, 'pdf');
+                }
+                PdfPreview::capture($id, $frame->id, $pdf);
+                $review = $frame->inputs['pause'] === true;
+            }
             if ($phase === 'after' && ($class === OutputText::class || $class === PreviewText::class)) {
                 $value = $frame->outputs['result'];
                 if (! is_string($value)) {
@@ -145,7 +162,7 @@ final class Worker
                 throw new RunCancelled('Run stopped');
             }
             $onException = $frame->error !== null && (($run->exceptions === 'all' && ! $frame->unconsumed) || ($run->exceptions === 'unhandled' && $frame->unhandled()));
-            $stop = ! $frame->skipped && ($onException || $run->status === 'pausing' || ($this->step && $phase !== 'before') || $this->matches($run, $frame->id, $phase));
+            $stop = ! $frame->skipped && ($review || $onException || $run->status === 'pausing' || ($this->step && $phase !== 'before') || $this->matches($run, $frame->id, $phase));
             $changes = ['node' => $frame->id, 'phase' => $phase, 'done' => $this->done];
             if ($frame->skipped || $frame->error) {
                 $changes['trace'] = $this->trace;

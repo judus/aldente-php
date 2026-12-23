@@ -21,6 +21,8 @@ use Werft\Graph\Nodes\SwitchCase;
 use Werft\Graph\Nodes\Text;
 use Werft\Graph\Nodes\ValueMap;
 use Werft\Laravel\Nodes\LogError;
+use Werft\Laravel\Nodes\PreviewPdf;
+use Werft\Laravel\Nodes\SavePdf;
 use Werft\Laravel\Nodes\SavePng;
 use Werft\Laravel\Nodes\SaveText;
 
@@ -49,6 +51,8 @@ return [
         PreviewText::class,
         OutputText::class,
         SaveText::class,
+        PreviewPdf::class,
+        SavePdf::class,
         ErrorDetails::class,
         RaiseError::class,
         FailWorkflow::class,

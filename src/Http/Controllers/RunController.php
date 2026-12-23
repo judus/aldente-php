@@ -6,10 +6,12 @@ namespace Werft\Laravel\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Laravel\Exceptions\RunConflict;
+use Werft\Laravel\Execution\PdfPreview;
 use Werft\Laravel\Execution\Run;
 use Werft\Laravel\Execution\RunControl;
 use Werft\Laravel\Execution\RunQueue;
@@ -97,13 +99,30 @@ final class RunController
         $run = $this->find($request, $uuid);
         $debug = ! $request->attributes->has('werft.scope');
         $files = [];
+        $previews = [];
         if ($debug) {
+            foreach (PdfPreview::query()->where('run_id', $run->id)->get(['uuid', 'node']) as $preview) {
+                $previews[] = ['id' => $preview->uuid, 'node' => $preview->node];
+            }
             foreach (StoredResult::query()->where('owner', $run->owner)->where('run', $uuid)->get() as $file) {
                 $files[] = $file->describe();
             }
         }
 
-        return response()->json($run->detail($debug) + ['files' => $files]);
+        return response()->json($run->detail($debug) + ['files' => $files, 'pdfPreviews' => $previews]);
+    }
+
+    public function pdf(Request $request, string $uuid, string $preview): Response
+    {
+        $run = $this->find($request, $uuid);
+        $pdf = PdfPreview::query()->where('run_id', $run->id)->findOrFail($preview);
+
+        return response($pdf->contents, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="preview.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /** Stream status changes only. Reconnect after 15 seconds or a pause. */
