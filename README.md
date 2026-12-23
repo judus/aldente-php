@@ -87,7 +87,7 @@ public static function settings(): Group
 }
 ```
 
-Import these elements from `Werft\Graph\UI`. Other elements include Toggle, NumberInput and Separator. Every field accepts an optional label. Dropdown keys are the returned strings. Use consistent integers or floats for range endpoints, step and default. The step must divide the range. Text controls and option keys are limited to 120 UTF-16 units.
+Import these elements from `Werft\Graph\UI`. Other elements include Toggle, NumberInput and Separator. Every field accepts an optional label. Dropdown keys are the returned strings. Use consistent integers or floats for range endpoints, step and default. The step must divide the range. TextInput defaults to 120 UTF-16 units. Set maxLength up to TextInput::MAX_LENGTH (65,536) for longer values. Dropdown keys remain limited to 120 units.
 
 ## Return values and present objects
 

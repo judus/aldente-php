@@ -17,7 +17,7 @@ final class Text implements NodeInterface
         return NodeSchema::create(
             id: 'text',
             category: 'Text',
-            controls: [new UI\TextInput('text', default: 'Hello Werft')],
+            controls: [new UI\TextInput('text', default: 'Hello Werft', maxLength: UI\TextInput::MAX_LENGTH)],
             outputs: [new Output('result', 'string')],
         );
     }

@@ -7,7 +7,6 @@ namespace Werft\Graph\UI;
 use Werft\Graph\Exceptions\InvalidControl;
 use Werft\Graph\Exceptions\InvalidNodeSchema;
 use Werft\Graph\Validation\Signal;
-use Werft\Graph\Validation\TextLength;
 
 abstract readonly class Control implements Element
 {
@@ -47,7 +46,7 @@ abstract readonly class Control implements Element
 
     private function valid(mixed $value): bool
     {
-        return Signal::accepts($this->type, $value) && (! is_string($value) || TextLength::utf16($value) <= 120) && $this->allows($value);
+        return Signal::accepts($this->type, $value) && $this->allows($value);
     }
 
     protected function allows(mixed $value): bool
