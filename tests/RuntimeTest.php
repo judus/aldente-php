@@ -45,6 +45,7 @@ final class RuntimeTest extends TestCase
     public function test_geometry_is_validated_but_does_not_affect_execution(): void
     {
         $source = $this->block('a', 'text_v1', ['text' => 'layout']);
+        $source->collapsed = true;
         $source->size = (object) ['width' => 450, 'height' => 320];
         $wire = $this->wire('a', 'b');
         $wire->waypoints = [(object) ['x' => -50, 'y' => 25]];

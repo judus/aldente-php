@@ -13,7 +13,7 @@ final class JsonExtract implements G\NodeInterface
         return G\NodeSchema::create(
             id: 'json_extract', name: 'JSON Extract', category: 'Data',
             inputs: [new G\Input('document', G\JsonDocument::class)],
-            controls: [new G\UI\TextInput('pointer', '/name', 'JSON pointer', maxLength: 1024)],
+            controls: [new G\UI\LineInput('pointer', '/name', 'JSON pointer', maxLength: 1024)],
             outputs: [new G\Output('text', 'string'), G\JsonDocument::output('value')],
         );
     }

@@ -50,6 +50,7 @@
                 }
               },
               "onError": { "const": true },
+              "collapsed": { "const": true },
               "position": { "$ref": "#/$defs/point" },
               "size": {
                 "type": "object", "additionalProperties": false, "required": ["width"],

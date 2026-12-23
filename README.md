@@ -87,7 +87,7 @@ public static function settings(): Group
 }
 ```
 
-Import these elements from `Werft\Graph\UI`. Other elements include Toggle, NumberInput and Separator. Every field accepts an optional label. Dropdown keys are the returned strings. Use consistent integers or floats for range endpoints, step and default. The step must divide the range. TextInput defaults to 120 UTF-16 units. Set maxLength up to TextInput::MAX_LENGTH (65,536) for longer values. Dropdown keys remain limited to 120 units.
+Import these elements from `Werft\Graph\UI`. Other elements include Toggle, NumberInput and Separator. Every field accepts an optional label. Dropdown keys are the returned strings. Use consistent integers or floats for range endpoints, step and default. The step must divide the range. Use LineInput for one line and TextInput for multiple lines. ColorInput accepts a #RRGGBB string and offers a swatch and hex editor. The two text fields default to 120 UTF-16 units. Set maxLength up to TextInput::MAX_LENGTH (65,536) for longer values. Dropdown keys remain limited to 120 units.
 
 ## Return values and present objects
 
