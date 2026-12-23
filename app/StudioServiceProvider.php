@@ -6,11 +6,33 @@ namespace Werft\Studio;
 
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Werft\Studio\Console\McpKey;
 
 final class StudioServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // The package reads its route middleware when providers boot.
+        config([
+            'sanctum.routes' => false,
+            'sanctum.guard' => [],
+            'werft.mcp_middleware' => ['auth:sanctum', 'throttle:120,1'],
+        ]);
+    }
+
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([McpKey::class]);
+        }
+        foreach (User::MCP_ABILITIES as $ability) {
+            Gate::define('werft.'.$ability, static fn (User $user): bool => $user->getAuthIdentifier() === 1
+                && LocalAccess::allows(request())
+                && $user->currentAccessToken() instanceof PersonalAccessToken
+                && $user->tokenCan('werft:'.$ability)
+            );
+        }
         config(['werft.source_directory' => config('studio.nodes')]);
         Gate::define('werft.issueKey', fn (User $user): bool => $user->getAuthIdentifier() === 1);
         Gate::define('werft.editSource', fn (User $user): bool => PHP_SAPI === 'cli-server' && $user->getAuthIdentifier() === 1 && LocalAccess::allows(request())

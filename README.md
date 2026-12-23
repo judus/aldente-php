@@ -57,3 +57,28 @@ Try **Text → If / Else**. Connect True to **Change case** and its result to in
 Add **Save Text** anywhere a string is available. With PHP GD, **Save PNG** accepts a GdImage. Pick a filename such as `reports/today.txt` or `reports/<YYYY-MM-DD>-<UUID>.txt`. Reusing a path replaces the file. The footer warns before you queue. Download from **Saved files**, the node or run history.
 
 Workflow recovery defaults to **Off**. Choose **JSON sidecar** or, for PNG, **Embed in PNG** to include the graph and run inputs. Treat recovery files as private. Open a recovered draft from **Saved files** or import a downloaded workflow JSON or PNG.
+
+
+## Local MCP access
+
+The Studio host enables Streamable HTTP at http://127.0.0.1:8020/werft/mcp. Only loopback requests with an owner-issued Laravel Sanctum bearer token are accepted. Browser sessions and workflow REST keys are separate. For an existing installation install the Composer dependencies and run the pending migrations first.
+
+Issue a separate key per client after creating the Studio owner. For example, `php artisan werft:mcp-key local-agent --write --run` creates `storage/mcp/local-agent.token` with mode 0600. The file contains the bearer token. Keep it private. The database stores the token digest and grants. To invalidate the key and remove its local file run `php artisan werft:mcp-key local-agent --revoke`. Keys remain valid until revoked. Reissue after revoking to change access.
+
+| Flag | Grants |
+| --- | --- |
+| No flags | Read the owner's workspace, history, paused values and saved files. Validate graphs. |
+| `--write` | Create and replace workflows, publish compositions. |
+| `--run` | Start and control runs with the owner's privileges. Storage nodes can overwrite files. |
+| `--source` | Read, validate, install and replace PHP nodes. Requires the local Studio source editor. Testing also requires `--run`. |
+| `--delete` | Delete workflows with `--write` and unused PHP nodes with `--source`. |
+
+Grant `--source` only to trusted developers. Validation itself can run PHP on this computer. Denying dedicated delete operations does not sandbox arbitrary PHP.
+
+The host filters tools and operation names using the key's permissions at request time. Begin with `discover` and request `get_documentation` for one operation. In Codex the following entry uses a token supplied to the client process through the named environment variable.
+
+```toml
+[mcp_servers.werft]
+url = "http://127.0.0.1:8020/werft/mcp"
+bearer_token_env_var = "WERFT_MCP_TOKEN"
+```
