@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Execution\Run;
@@ -10,10 +10,10 @@ use Werft\Laravel\Execution\RunControl;
 use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Workspace\Identity;
 
-final class ControlRun extends Operation
+final class ControlRun extends WerftTool
 {
     protected string $name = 'control_run';
 
@@ -21,7 +21,11 @@ final class ControlRun extends Operation
 
     protected array $abilities = [Ability::Run];
 
-    public function inputs(JsonSchema $s): array
+    protected bool $readOnly = false;
+
+    protected bool $destructive = true;
+
+    public function schema(JsonSchema $s): array
     {
         return [
             'id' => $s->string()->format('uuid')->required(),
@@ -31,12 +35,12 @@ final class ControlRun extends Operation
         ];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return ['run' => $s->object()->required()];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         $run = Run::query()->where('owner', $actor->owner)->where('uuid', $args->string('id'))->firstOrFail();
         $action = $args->string('action');

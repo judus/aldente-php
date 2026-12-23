@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Workspace\Identity;
 use Werft\Laravel\Workspace\WorkspaceStore;
 
-final class ListWorkflows extends Operation
+final class ListWorkflows extends WerftTool
 {
     protected string $name = 'list_workflows';
 
     protected string $description = 'List workflow metadata and the current workspace revision. Pages of 25.';
 
-    public function inputs(JsonSchema $s): array
+    public function schema(JsonSchema $s): array
     {
         return ['offset' => $s->integer()->min(0)->max(2147483647)];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return [
             'items' => $s->array()->required(),
@@ -30,7 +30,7 @@ final class ListWorkflows extends Operation
         ];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         $state = app(WorkspaceStore::class)->read($actor->owner);
         $space = $state['workspace'];

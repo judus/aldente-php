@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Laravel\Mcp;
 
-final class Run extends OperationTool
+final class Run extends ToolGroup
 {
     protected string $name = 'run';
 
@@ -14,8 +14,8 @@ final class Run extends OperationTool
 
     protected bool $destructive = true;
 
-    protected array $operations = [
-        Operations\RunWorkflow::class,
-        Operations\ControlRun::class,
+    protected array $tools = [
+        Tools\RunWorkflow::class,
+        Tools\ControlRun::class,
     ];
 }

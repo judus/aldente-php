@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Results\ResultLock;
 use Werft\Laravel\Results\StoredResult;
 use Werft\Laravel\Workspace\Identity;
 
-final class ReadResult extends Operation
+final class ReadResult extends WerftTool
 {
     protected string $name = 'read_result';
 
     protected string $description = 'Read up to 12288 bytes of a file or workflow sidecar. Offset is in bytes.';
 
-    public function inputs(JsonSchema $s): array
+    public function schema(JsonSchema $s): array
     {
         return [
             'id' => $s->string()->format('uuid')->required(),
@@ -27,7 +27,7 @@ final class ReadResult extends Operation
         ];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return [
             'base64' => $s->string()->required(),
@@ -36,7 +36,7 @@ final class ReadResult extends Operation
         ];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         return ResultLock::run(LOCK_SH, static function () use ($actor, $args) {
             $query = StoredResult::query();

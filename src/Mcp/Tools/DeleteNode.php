@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Source\NodeUsage;
 use Werft\Laravel\Source\SourceStore;
 use Werft\Laravel\Workspace\Identity;
 
-final class DeleteNode extends Operation
+final class DeleteNode extends WerftTool
 {
     protected string $name = 'delete_node';
 
@@ -20,7 +20,11 @@ final class DeleteNode extends Operation
 
     protected array $abilities = [Ability::Source, Ability::Delete];
 
-    public function inputs(JsonSchema $s): array
+    protected bool $readOnly = false;
+
+    protected bool $destructive = true;
+
+    public function schema(JsonSchema $s): array
     {
         return [
             'name' => $s->string()->pattern('^[A-Z][A-Za-z0-9]{0,55}$')->required(),
@@ -28,12 +32,12 @@ final class DeleteNode extends Operation
         ];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return ['deleted' => $s->string()->min(1)->required()];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         $name = $args->string('name');
         app(SourceStore::class)->delete($name, $args->string('revision'), app(NodeUsage::class));

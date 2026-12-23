@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Execution\RunQueue;
 use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Workspace\Identity;
 use Werft\Laravel\Workspace\WorkflowLibrary;
 
-final class RunWorkflow extends Operation
+final class RunWorkflow extends WerftTool
 {
     protected string $name = 'run_workflow';
 
@@ -21,7 +21,11 @@ final class RunWorkflow extends Operation
 
     protected array $abilities = [Ability::Run];
 
-    public function inputs(JsonSchema $s): array
+    protected bool $readOnly = false;
+
+    protected bool $destructive = true;
+
+    public function schema(JsonSchema $s): array
     {
         return [
             'id' => $s->string()->format('uuid')->required(),
@@ -34,12 +38,12 @@ final class RunWorkflow extends Operation
         ];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return ['runs' => $s->array()->required()];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         $library = app(WorkflowLibrary::class);
         $file = $library->file($library->snapshot($actor->owner, $args->string('revision')), $args->string('id'));

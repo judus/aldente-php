@@ -15,8 +15,8 @@ final class Handbook
     private function tools(): \Generator
     {
         foreach (WerftServer::TOOLS as $class) {
-            $tool = new $class;
-            if ($tool->shouldRegister()) {
+            $tool = app($class);
+            if ($tool->eligibleForRegistration()) {
                 yield $tool;
             }
         }
@@ -41,12 +41,12 @@ final class Handbook
     {
         $operations = [];
         foreach ($this->tools() as $tool) {
-            if (! $tool instanceof OperationTool) {
+            if (! $tool instanceof ToolGroup) {
                 continue;
             }
-            foreach ($tool->available() as $name => $op) {
-                if (mb_stripos($name.' '.$op->description().' '.$tool->name(), $filter) !== false) {
-                    $operations[$tool->name()][$name] = $op->description();
+            foreach ($tool->availableTools() as $name => $child) {
+                if (mb_stripos($name.' '.$child->description().' '.$tool->name(), $filter) !== false) {
+                    $operations[$tool->name()][$name] = $child->description();
                 }
             }
         }
@@ -76,10 +76,10 @@ final class Handbook
                     'usage' => 'Use discover to list operations. Ask for tools.<operation> for the inner arguments.',
                 ];
             }
-            if (! $tool instanceof OperationTool) {
+            if (! $tool instanceof ToolGroup) {
                 continue;
             }
-            foreach ($tool->available() as $name => $op) {
+            foreach ($tool->availableTools() as $name => $child) {
                 if ($topic !== 'tools.'.$name) {
                     continue;
                 }
@@ -88,12 +88,17 @@ final class Handbook
                     throw new \LogicException('Missing Werft operation example.');
                 }
 
+                $spec = $child->toArray();
+                if (! isset($spec['inputSchema'], $spec['outputSchema'])) {
+                    throw new \LogicException("Missing MCP schema for $name.");
+                }
+
                 return [
                     'tool' => $tool->name(),
                     'operation' => $name,
-                    'description' => $op->description(),
-                    'inputSchema' => $op->inputSchema(),
-                    'outputSchema' => $op->outputSchema(),
+                    'description' => $child->description(),
+                    'inputSchema' => $spec['inputSchema'],
+                    'outputSchema' => $spec['outputSchema'],
                     'example' => ['operation' => $name, 'arguments' => $examples->$name],
                     'note' => 'Substitute live IDs, revisions and source. Read troubleshooting for the error envelope.',
                 ];

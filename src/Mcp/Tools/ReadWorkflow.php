@@ -2,28 +2,28 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Workspace\Identity;
 use Werft\Laravel\Workspace\WorkflowLibrary;
 use Werft\Laravel\Workspace\WorkspaceStore;
 
-final class ReadWorkflow extends Operation
+final class ReadWorkflow extends WerftTool
 {
     protected string $name = 'read_workflow';
 
     protected string $description = 'Return the saved workflow or its open draft and the workspace revision.';
 
-    public function inputs(JsonSchema $s): array
+    public function schema(JsonSchema $s): array
     {
         return ['id' => $s->string()->format('uuid')->required(), 'version' => $s->string()->enum(['saved', 'draft'])];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return [
             'id' => $s->string()->format('uuid')->required(),
@@ -34,7 +34,7 @@ final class ReadWorkflow extends Operation
         ];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         $state = app(WorkspaceStore::class)->read($actor->owner);
         $space = $state['workspace'];

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Workspace\CompositionLibrary;
 use Werft\Laravel\Workspace\Identity;
 
-final class PublishComposition extends Operation
+final class PublishComposition extends WerftTool
 {
     protected string $name = 'publish_composition';
 
@@ -19,7 +19,9 @@ final class PublishComposition extends Operation
 
     protected array $abilities = [Ability::Write];
 
-    public function inputs(JsonSchema $s): array
+    protected bool $readOnly = false;
+
+    public function schema(JsonSchema $s): array
     {
         return [
             'id' => $s->string()->format('uuid')->required(),
@@ -31,7 +33,7 @@ final class PublishComposition extends Operation
         ];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return [
             'revision' => $s->string()->format('uuid')->required(),
@@ -41,7 +43,7 @@ final class PublishComposition extends Operation
         ];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         return app(CompositionLibrary::class)->publish(
             $actor->owner,

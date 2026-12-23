@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Workspace\Identity;
 use Werft\Laravel\Workspace\WorkflowLibrary;
 
-final class CreateWorkflow extends Operation
+final class CreateWorkflow extends WerftTool
 {
     protected string $name = 'create_workflow';
 
@@ -19,7 +19,9 @@ final class CreateWorkflow extends Operation
 
     protected array $abilities = [Ability::Write];
 
-    public function inputs(JsonSchema $s): array
+    protected bool $readOnly = false;
+
+    public function schema(JsonSchema $s): array
     {
         return [
             'name' => $s->string()->min(1)->max(80)->required(),
@@ -28,12 +30,12 @@ final class CreateWorkflow extends Operation
         ];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return ['id' => $s->string()->format('uuid')->required(), 'revision' => $s->string()->format('uuid')->required()];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         return app(WorkflowLibrary::class)->create(
             $actor->owner,

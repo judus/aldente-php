@@ -18,7 +18,7 @@ final readonly class Arguments
     {
 
         // Laravel MCP decodes arguments as associative arrays.
-        foreach (['inputs', 'breakpoints', 'values'] as $map) {
+        foreach (['arguments', 'inputs', 'breakpoints', 'values'] as $map) {
             if (($data->$map ?? null) === []) {
                 $data->$map = new stdClass;
             }

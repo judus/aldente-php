@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Str;
@@ -12,11 +12,11 @@ use Werft\Laravel\Execution\RunQueue;
 use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Mcp\AgentException;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Source\SourceStore;
 use Werft\Laravel\Workspace\Identity;
 
-final class TestNode extends Operation
+final class TestNode extends WerftTool
 {
     protected string $name = 'test_node';
 
@@ -24,17 +24,21 @@ final class TestNode extends Operation
 
     protected array $abilities = [Ability::Source, Ability::Run];
 
-    public function inputs(JsonSchema $s): array
+    protected bool $readOnly = false;
+
+    protected bool $destructive = true;
+
+    public function schema(JsonSchema $s): array
     {
         return ['type' => $s->string()->min(1)->required(), 'inputs' => $s->object()];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return ['run' => $s->string()->format('uuid')->required()];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         $type = $args->string('type');
         $schema = app(Registry::class)->get($type)?->schema;

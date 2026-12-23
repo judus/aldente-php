@@ -2,32 +2,32 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Operations;
+namespace Werft\Laravel\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\Arguments;
-use Werft\Laravel\Mcp\Operation;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Source\NodeUsage;
 use Werft\Laravel\Workspace\Identity;
 use Werft\Laravel\Workspace\WorkspaceStore;
 
-final class FindNodeUsages extends Operation
+final class FindNodeUsages extends WerftTool
 {
     protected string $name = 'find_node_usages';
 
     protected string $description = 'Find references to a type in your workflows, drafts and releases.';
 
-    public function inputs(JsonSchema $s): array
+    public function schema(JsonSchema $s): array
     {
         return ['type' => $s->string()->min(1)->required(), 'offset' => $s->integer()->min(0)->max(2147483647)];
     }
 
-    public function outputs(JsonSchema $s): array
+    public function outputSchema(JsonSchema $s): array
     {
         return ['items' => $s->array()->required(), 'total' => $s->integer()->min(0)->max(2147483647)->required()];
     }
 
-    public function execute(Arguments $args, Identity $actor): array
+    protected function execute(Arguments $args, Identity $actor): array
     {
         $workspace = app(WorkspaceStore::class)->read($actor->owner)['workspace'];
         $items = $workspace ? iterator_to_array(app(NodeUsage::class)->references($workspace, $args->string('type')), false) : [];

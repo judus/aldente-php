@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Laravel\Mcp;
 
-final class Execute extends OperationTool
+final class Execute extends ToolGroup
 {
     protected string $name = 'execute';
 
@@ -14,10 +14,10 @@ final class Execute extends OperationTool
 
     protected bool $destructive = true;
 
-    protected array $operations = [
-        Operations\CreateWorkflow::class,
-        Operations\UpdateWorkflow::class,
-        Operations\DeleteWorkflow::class,
-        Operations\PublishComposition::class,
+    protected array $tools = [
+        Tools\CreateWorkflow::class,
+        Tools\UpdateWorkflow::class,
+        Tools\DeleteWorkflow::class,
+        Tools\PublishComposition::class,
     ];
 }

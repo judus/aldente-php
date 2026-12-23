@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Werft\Laravel\Mcp;
 
-final class DevelopNode extends OperationTool
+final class DevelopNode extends ToolGroup
 {
     protected string $name = 'develop_node';
 
@@ -14,11 +14,11 @@ final class DevelopNode extends OperationTool
 
     protected bool $destructive = true;
 
-    protected array $operations = [
-        Operations\ValidateNodeSource::class,
-        Operations\CreateNode::class,
-        Operations\UpdateNode::class,
-        Operations\TestNode::class,
-        Operations\DeleteNode::class,
+    protected array $tools = [
+        Tools\ValidateNodeSource::class,
+        Tools\CreateNode::class,
+        Tools\UpdateNode::class,
+        Tools\TestNode::class,
+        Tools\DeleteNode::class,
     ];
 }
