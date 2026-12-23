@@ -16,6 +16,10 @@ Start with the authoring API in `src/`. NodeInterface and ExecutionContextInterf
 | Validation | Validate documents, signal types, names and lengths |
 | Exceptions | Report workflow, node contract and runtime failures |
 
+## Passing a PDF
+
+Declare the render node's output with `outputs: [PdfDocument::output()]` and return `['pdf' => new PdfDocument($bytes)]`. The `Werft\Graph\PdfDocument` object travels unchanged across a cable. A consumer declares `new Input('document', PdfDocument::class)` and reads `$context->getObject('document', PdfDocument::class)`. The output presenter reports the byte count. Construction checks the header and end marker, leaving page parsing to the viewer. Incomplete input raises `InvalidPdf` and can be routed through `onError`.
+
 ## Write a node
 
 Declare the contract in `getSchema()`. Implement the behavior in `execute()`.
