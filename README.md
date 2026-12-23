@@ -75,7 +75,7 @@ Issue a separate key per client after creating the Studio owner. For example, `p
 
 Grant `--source` only to trusted developers. Validation itself can run PHP on this computer. Denying dedicated delete operations does not sandbox arbitrary PHP.
 
-The host filters tools and operation names using the key's permissions at request time. Begin with `discover` and request `get_documentation` for one operation.
+The host filters tools by the key's permissions at request time. Call `discover` to list them. For the schema and a working example, call `get_documentation` with `{"topic":"tools.list_workflows"}`. Then call `list_workflows` directly with `{"offset":0}`.
 
 ### ChatGPT desktop and Codex
 
@@ -89,4 +89,4 @@ url = "http://127.0.0.1:8020/werft/mcp"
 http_headers_helper = "/usr/bin/jq -Rse '{Authorization: (\"Bearer \" + .)}' /absolute/path/to/standalone/storage/mcp/local-agent.token"
 ```
 
-Use one configuration method per server. Save, select **Restart** in MCP settings and check `/mcp` in the composer. The example key exposes `discover`, `get_documentation`, `query`, `execute` and `run`. See [OpenAI's MCP guide](https://developers.openai.com/codex/mcp/) for the shared desktop and CLI settings.
+Use one configuration method per server. Save, select **Restart** in MCP settings and check `/mcp` in the composer. The example key allows workflow editing and execution. A full-access key exposes all 27 tools when source editing is available. See [OpenAI's MCP guide](https://developers.openai.com/codex/mcp/) for the shared desktop and CLI settings.
