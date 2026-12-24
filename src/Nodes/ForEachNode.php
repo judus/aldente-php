@@ -23,6 +23,7 @@ final class ForEachNode implements G\NodeInterface
                 new G\CollectionOutput('results', G\TypeVariable::ReturnValue),
                 new G\Output('resultCount', 'int', 'Result count'),
             ],
+            bottomPorts: ['send', 'index', 'count', 'return'],
         );
     }
 

@@ -160,6 +160,8 @@ The runner visits all steps in dependency order. A branch controls its downstrea
 
 Import `CollectionOutput`, `CollectionInput` and `ValueList` from `Werft\Graph`. A producer declares `new CollectionOutput('people', Person::class)` and returns `['people' => new ValueList($people)]` where `$people` is a list. A consumer can declare `new CollectionInput('users', UserInterface::class)` and read `$context->getObject('users', ValueList::class)->items`. The compiler checks element assignability, including class-to-interface relationships. The runner validates every element before downstream execution. Native objects retain identity and collection previews show only the item count. Collect infers its list element type from its incoming cables.
 
+Pass `bottomPorts: ['send', 'index', 'count', 'return']` to `NodeSchema::create` to place standalone input and output sockets in an ordered bottom row. Each ID must uniquely identify a socket. Connectable controls stay on their field rows. Socket placement affects presentation only.
+
 Register `Nodes\ForEachNode`, `Nodes\Flatten`, `Nodes\LoopContinue` and `Nodes\LoopBreak`.
 
 1. Connect a typed list or JSON array document to `for_each_v1.collection`. The outputs `send`, zero-based `index` and `count` drive the per-item branch. JSON elements, including null, arrive as individual `JsonDocument` values.

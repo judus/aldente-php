@@ -130,6 +130,24 @@ final class SchemaTest extends TestCase
         return new Runner(new Compiler(new Registry([$source, InspectorNode::class])), fn ($class) => new $class);
     }
 
+    public function test_bottom_row_orders_inputs_and_outputs_without_changing_their_roles(): void
+    {
+        $spec = NodeSchema::create('processor', inputs: [new Input('back', 'string')], outputs: [new Output('item', 'int')], bottomPorts: ['item', 'back'])->spec();
+        self::assertSame(['item', 'back'], $spec['bottomPorts']);
+    }
+
+    public function test_bottom_ports_must_be_unambiguous_standalone_sockets(): void
+    {
+        foreach ([['missing'], ['same'], ['field'], ['out', 'out']] as $ports) {
+            try {
+                NodeSchema::create('bad', inputs: [new Input('same', 'int')], outputs: [new Output('same', 'int'), new Output('out', 'int')], controls: [new Graph\UI\Toggle('field', true, connectable: true)], bottomPorts: $ports);
+                self::fail('Invalid bottom port accepted');
+            } catch (InvalidNodeSchema $e) {
+                self::assertStringContainsString('bottom port', $e->getMessage());
+            }
+        }
+    }
+
     public function test_named_outputs_pass_objects_once_and_inject_context(): void
     {
         $doc = $this->example();

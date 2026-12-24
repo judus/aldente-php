@@ -14,6 +14,7 @@ final readonly class NodeSchema
      * @param  array<string,Input>  $inputs
      * @param  array<string,Control>  $controls
      * @param  array<string,Output>  $outputs
+     * @param  list<string>  $bottomPorts
      * @param  list<Element>  $layout
      */
     private function __construct(
@@ -26,12 +27,14 @@ final readonly class NodeSchema
         private array $layout,
         public InputPolicy $inputPolicy,
         public ?Routing $routing,
+        private array $bottomPorts,
     ) {}
 
     /**
      * @param  list<Input>  $inputs
      * @param  list<Element>  $controls
      * @param  list<Output>  $outputs
+     * @param  list<string>  $bottomPorts
      */
     public static function create(
         string $id,
@@ -43,6 +46,7 @@ final readonly class NodeSchema
         int $version = 1,
         InputPolicy $inputPolicy = InputPolicy::All,
         ?Routing $routing = null,
+        array $bottomPorts = [],
     ): self {
         $name ??= ucwords(str_replace('_', ' ', $id));
         if (! preg_match('/^[a-z][a-z0-9_]{0,55}$/D', $id) || $version < 1 || $version > 999999 || trim($name) === '' || trim($category) === '') {
@@ -77,6 +81,9 @@ final readonly class NodeSchema
             $out[$output->name] = $output;
         }
 
+        $standalone = array_diff_key($in, $out, $fields) + array_diff_key($out, $in, $fields);
+        self::checkBottomPorts($id, $bottomPorts, $standalone);
+
         $generic = $routing === Routing::Inputs || array_filter($in, static fn (Input $p) => TypeVariable::tryFrom($p->type) !== null);
         if (! $generic && ($routing === Routing::Cases || array_filter($out, static fn (Output $p) => TypeVariable::tryFrom($p->type) !== null))) {
             throw new InvalidNodeSchema('Generic outputs require a generic input');
@@ -84,7 +91,7 @@ final readonly class NodeSchema
         if ($inputPolicy === InputPolicy::Any && ! $in && $routing !== Routing::Inputs) {
             throw new InvalidNodeSchema('Any requires inputs');
         }
-        $schema = new self($id.'_v'.$version, $name, $category, $in, $fields, $out, $controls, $inputPolicy, $routing);
+        $schema = new self($id.'_v'.$version, $name, $category, $in, $fields, $out, $controls, $inputPolicy, $routing, $bottomPorts);
         try {
             json_encode($schema->spec(), JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
@@ -92,6 +99,24 @@ final readonly class NodeSchema
         }
 
         return $schema;
+    }
+
+    /**
+     * @param  array<mixed>  $ports
+     * @param  array<string,Port>  $available
+     */
+    private static function checkBottomPorts(string $id, array $ports, array $available): void
+    {
+        if (! array_is_list($ports)) {
+            throw new InvalidNodeSchema("Expected an ordered list of bottom ports on $id");
+        }
+        $placed = [];
+        foreach ($ports as $key) {
+            if (! is_string($key) || isset($placed[$key]) || ! isset($available[$key])) {
+                throw new InvalidNodeSchema("Each bottom port must name one distinct standalone socket on $id");
+            }
+            $placed[$key] = true;
+        }
     }
 
     /** @param array<mixed> $items */
@@ -111,6 +136,7 @@ final readonly class NodeSchema
     public function spec(): array
     {
         return [
+            'bottomPorts' => $this->bottomPorts,
             'title' => $this->name,
             'routing' => $this->routing ? ['kind' => $this->routing->value, 'rows' => $this->routing->defaults()] : null,
             'error' => (new Output('onError', NodeError::class, 'onError'))->spec(),
