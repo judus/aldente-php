@@ -27,7 +27,8 @@ final class Worker
 
     private int $previewBytes = 0;
 
-    private int $done = 0;
+    /** @var array<string,true> Count each graph step once across repeated visits. */
+    private array $visited = [];
 
     private bool $recovered = false;
 
@@ -79,7 +80,7 @@ final class Worker
             }
             app()->instance(ResultWriter::class, new ResultWriter($run, json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)));
             $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame));
-            $this->finish($id, Run::finish($this->recovered ? 'completed_with_errors' : 'completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $this->done]);
+            $this->finish($id, Run::finish($this->recovered ? 'completed_with_errors' : 'completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $run->total]);
         } catch (RunCancelled $error) {
             $this->finish($id, Run::finish('cancelled', $error->getMessage()));
         } catch (InvalidGraph|OutputLimitExceeded $error) {
@@ -126,6 +127,10 @@ final class Worker
             $frame->outputs === null => 'before',
             default => 'after',
         };
+        $clear = $phase === 'before' && isset($this->trace[$frame->id]);
+        if ($clear) {
+            unset($this->trace[$frame->id]);
+        }
         if ($frame->error) {
             $this->recovered = true;
             $this->trace[$frame->id] = $frame->unhandled() ? 'unhandled' : 'routed';
@@ -135,7 +140,7 @@ final class Worker
         $review = false;
         $class = $frame->step->operation->class;
         if ($frame->outputs !== null) {
-            $this->done++;
+            $this->visited[$frame->id] = true;
             if ($phase === 'after' && $class === PreviewPdf::class) {
                 $pdf = $frame->outputs['pdf'];
                 if (! $pdf instanceof PdfDocument) {
@@ -163,12 +168,14 @@ final class Worker
             }
             $onException = $frame->error !== null && (($run->exceptions === 'all' && ! $frame->unconsumed) || ($run->exceptions === 'unhandled' && $frame->unhandled()));
             $stop = ! $frame->skipped && ($review || $onException || $run->status === 'pausing' || ($this->step && $phase !== 'before') || $this->matches($run, $frame->id, $phase));
-            $changes = ['node' => $frame->id, 'phase' => $phase, 'done' => $this->done];
-            if ($frame->skipped || $frame->error) {
+            $changes = ['node' => $frame->id, 'phase' => $phase, 'done' => count($this->visited)];
+            if ($clear || $frame->skipped || $frame->error) {
                 $changes['trace'] = $this->trace;
             }
             if ($stop) {
                 $changes += ['status' => 'paused', 'inspection' => json_encode($frame->inspect(), JSON_THROW_ON_ERROR)];
+            } else {
+                $changes['inspection'] = $frame->iteration ? json_encode(['iteration' => (object) $frame->iteration->progress()], JSON_THROW_ON_ERROR) : null;
             }
         } while (! $run->transition($changes));
         if (! $stop) {

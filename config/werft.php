@@ -13,6 +13,11 @@ use Werft\Graph\Nodes\JsonDecode;
 use Werft\Graph\Nodes\JsonEncode;
 use Werft\Graph\Nodes\JsonExtract;
 use Werft\Graph\Nodes\Length;
+use Werft\Graph\Nodes\LoopBreak;
+use Werft\Graph\Nodes\LoopContinue;
+use Werft\Graph\Nodes\LoopReturn;
+use Werft\Graph\Nodes\LoopSend;
+use Werft\Graph\Nodes\LoopYield;
 use Werft\Graph\Nodes\Merge;
 use Werft\Graph\Nodes\OutputText;
 use Werft\Graph\Nodes\PreviewText;
@@ -62,6 +67,11 @@ return [
         Merge::class,
         Coalesce::class,
         Collect::class,
+        LoopSend::class,
+        LoopYield::class,
+        LoopReturn::class,
+        LoopBreak::class,
+        LoopContinue::class,
         SwitchCase::class,
         ValueMap::class,
         ...(extension_loaded('gd') ? [SavePng::class] : []),

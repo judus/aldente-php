@@ -98,6 +98,16 @@ The worker retains native PHP objects in memory. Restarting the process loses su
 
 `Preview text` displays a private inline value. `Output text` publishes text in the run results. Both pass the original text on.
 
+## For Each in Studio
+
+Add **For Each · Send** from the node picker to get a connected Send → Yield → Return. Drag **Database Query → Rows** to **Collection**. Insert **JSON Extract** between **Item** and **Yield** and select a field such as `/name`. Connect **Return → Results** to **JSON Encode → Value** and **JSON** to **Output text**. Queue the workflow to get one ordered JSON array.
+
+Right-click Send and choose **Collapse loop into composition**. Name the composition, open it to edit the body, save it to the library or choose **Expand loop** to restore inline nodes. External cables remain connected. The same workflow format supports nested loops and compositions inside the body.
+
+Send opens an iteration for every item. Each node that depends on its outputs runs inside the loop until Return. Break and Continue take active branch signals. Route handled failures to Continue to skip the failed item. Use **No yield → Return** to run side effects without collecting values. Set a breakpoint in the body to inspect each iteration. Use unique save paths when you want separate files. Reusing an exact path overwrites earlier iterations.
+
+The default catalog includes all five loop nodes. Hosts with an explicit node list must register `LoopSend`, `LoopYield`, `LoopReturn`, `LoopBreak` and `LoopContinue` from `Werft\Graph\Nodes`. See the PHP runtime guide for collection contracts and execution limits.
+
 ## Branches and error handling
 
 For an existing host moving to 0.9, run `php artisan migrate` to add exception settings and execution traces. If you published the config, add the desired Flow and Errors classes from the package's `config/werft.php` to your node list. Rebuild configuration caches and restart workers.

@@ -36,7 +36,7 @@ final readonly class RunQueue
                 throw new InvalidGraph('Remote inputs must be scalar values');
             }
         }
-        $bound = $plan->bind($values);
+        $bound = $plan->bind($values)->values;
         foreach ($plan->steps as $id => $step) {
             if (is_subclass_of($step->operation->class, SaveFile::class)) {
                 $pattern = $bound[$id]['filename'];
