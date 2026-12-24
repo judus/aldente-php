@@ -21,6 +21,7 @@ use Werft\Graph\Nodes\Merge;
 use Werft\Graph\Nodes\OutputText;
 use Werft\Graph\Nodes\PreviewText;
 use Werft\Graph\Nodes\RaiseError;
+use Werft\Graph\Nodes\Select;
 use Werft\Graph\Nodes\SwitchCase;
 use Werft\Graph\Nodes\Text;
 use Werft\Graph\Nodes\ValueMap;
@@ -62,6 +63,7 @@ return [
         FailWorkflow::class,
         LogError::class,
         IfElse::class,
+        Select::class,
         Compare::class,
         Merge::class,
         Coalesce::class,
