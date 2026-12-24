@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Studio;
+namespace Werft\Studio\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -12,6 +12,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Werft\Studio\Http\LocalAccess;
+use Werft\Studio\User;
 
 final class AccountController
 {

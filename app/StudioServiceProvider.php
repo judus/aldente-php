@@ -13,6 +13,7 @@ use Werft\Laravel\Mcp\Ability;
 use Werft\Laravel\Nodes\AiRequest;
 use Werft\Laravel\Nodes\DatabaseQuery;
 use Werft\Studio\Console\McpKey;
+use Werft\Studio\Http\LocalAccess;
 
 final class StudioServiceProvider extends ServiceProvider
 {

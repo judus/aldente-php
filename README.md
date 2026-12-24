@@ -2,6 +2,10 @@
 
 Standalone is a Laravel 13 application that loads the same werft/graph-laravel package you can add to an existing application. It supplies first-owner setup, sign-in, an account page and SQLite storage. It uses no additional execution service.
 
+## Source map
+
+[StudioServiceProvider](app/StudioServiceProvider.php) connects the host to the Laravel package. [Web routes](routes/web.php) lead to [account setup and sign-in](app/Http/Controllers/AccountController.php). [LocalAccess](app/Http/LocalAccess.php) checks loopback access. [McpKey](app/Console/McpKey.php) manages agent credentials. The [User](app/User.php) model keeps its existing identity for stored tokens. The package owns the graph API and the worker.
+
 ## Run from source
 
 Keep graph-php, graph-laravel, standalone, library, graph-model, backend and demo in sibling directories. The build uses PHP 8.3+, Composer, mbstring, PDO SQLite, ext-sqlite3, Node 24 and npm. Chrome is used in the browser checks.
@@ -34,7 +38,7 @@ Try **Database Query → JSON Extract → Output text**. Leave the default SQL, 
 
 ## Verify and package
 
-`composer check` runs formatting, static analysis, PHP runtime and Laravel package tests, graph editor and demo checks, and the standalone browser integration test. The browser test uses an isolated SQLite database and a generated account on port 8021. It also tests cached config and routes. Keep ports 3411, 3412 and 8011 free for the existing editor and demo checks.
+`composer check` runs formatting, static analysis, PHP runtime and Laravel package tests, graph editor and demo checks, and the standalone browser integration test. The host formatter excludes `nodes/`, the writable directory for installation-specific PHP nodes. Check those files separately with their own project rules. The browser test uses an isolated SQLite database and a generated account on port 8021. It also tests cached config and routes. Keep ports 3411, 3412 and 8011 free for the existing editor and demo checks.
 
 `composer bundle` creates both Composer archives in dist/ for private installation into another Laravel 13 application. It requires PHP ZipArchive. Run it in a clean checkout. No packages are uploaded. See graph-laravel/README.md for installation and API details.
 

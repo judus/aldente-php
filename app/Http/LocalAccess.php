@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Studio;
+namespace Werft\Studio\Http;
 
 use Illuminate\Http\Request;
 
