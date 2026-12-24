@@ -20,7 +20,13 @@ final readonly class ExecutionContext implements ExecutionContextInterface
         private array $values,
         private array $connected,
         private array $routes = [],
+        private ?Iteration $iteration = null,
     ) {}
+
+    public function iteration(): ?Iteration
+    {
+        return $this->iteration;
+    }
 
     public function routes(): array
     {

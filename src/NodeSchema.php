@@ -77,8 +77,8 @@ final readonly class NodeSchema
             $out[$output->name] = $output;
         }
 
-        $generic = $routing === Routing::Inputs || array_filter($in, static fn (Input $p) => $p->type === TypeVariable::T->value);
-        if (! $generic && ($routing === Routing::Cases || array_filter($out, static fn (Output $p) => $p->type === TypeVariable::T->value))) {
+        $generic = $routing === Routing::Inputs || array_filter($in, static fn (Input $p) => TypeVariable::tryFrom($p->type) !== null);
+        if (! $generic && ($routing === Routing::Cases || array_filter($out, static fn (Output $p) => TypeVariable::tryFrom($p->type) !== null))) {
             throw new InvalidNodeSchema('Generic outputs require a generic input');
         }
         if ($inputPolicy === InputPolicy::Any && ! $in && $routing !== Routing::Inputs) {

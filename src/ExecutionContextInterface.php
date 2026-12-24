@@ -9,6 +9,8 @@ interface ExecutionContextInterface
     /** @return list<Route> */
     public function routes(): array;
 
+    public function iteration(): ?Execution\Iteration;
+
     public function nodeId(): string;
 
     public function isConnected(string $name): bool;

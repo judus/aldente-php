@@ -6,6 +6,7 @@ namespace Werft\Graph\Validation;
 
 use Werft\Graph\Exceptions\InvalidNodeSchema;
 use Werft\Graph\TypeVariable;
+use Werft\Graph\ValueList;
 
 final class Signal
 {
@@ -18,8 +19,19 @@ final class Signal
         }
     }
 
+    public static function element(string $type): ?string
+    {
+        return str_starts_with($type, 'list<') && str_ends_with($type, '>') ? substr($type, 5, -1) : null;
+    }
+
     public static function checkType(string $type): void
     {
+        $item = self::element($type);
+        if ($item !== null) {
+            self::checkType($item);
+
+            return;
+        }
         if (! in_array($type, self::SCALARS, true) && ! class_exists($type) && ! interface_exists($type)) {
             throw new InvalidNodeSchema("Unknown socket type $type");
         }
@@ -28,7 +40,11 @@ final class Signal
     /** @return list<string> */
     public static function targets(string $type): array
     {
-        if ($type === TypeVariable::T->value || in_array($type, self::SCALARS, true)) {
+        $item = self::element($type);
+        if ($item !== null) {
+            return array_map(static fn (string $target): string => "list<$target>", self::targets($item));
+        }
+        if (TypeVariable::tryFrom($type) || in_array($type, self::SCALARS, true)) {
             return [$type];
         }
 
@@ -43,6 +59,20 @@ final class Signal
 
     public static function accepts(string $type, mixed $value): bool
     {
+        $item = self::element($type);
+        if ($item !== null) {
+            if (! $value instanceof ValueList) {
+                return false;
+            }
+            foreach ($value->items as $entry) {
+                if (! self::accepts($item, $entry)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         return match ($type) {
             'int' => is_int($value) && abs($value) <= 9007199254740991,
             'float' => is_float($value) && is_finite($value),

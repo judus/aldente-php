@@ -115,9 +115,8 @@ final readonly class Plan
 
     /**
      * @param  array<array-key,mixed>  $inputs
-     * @return array<string,array<string,string|bool|float|int|object>>
      */
-    public function bind(array $inputs): array
+    public function bind(array $inputs): Program
     {
         $values = [];
         foreach ($this->steps as $id => $step) {
@@ -138,7 +137,7 @@ final readonly class Plan
         }
         foreach ($this->steps as $id => $step) {
             foreach ($step->inputs as $key => $input) {
-                if ($step->type($input->type) === TypeVariable::T->value) {
+                if (str_contains($step->type($input->type), TypeVariable::T->value)) {
                     throw new InvalidGraph("Connect a typed source or choose the input type for $id");
                 }
                 if (! isset($step->sources[$key]) && ! isset($values[$id][$key])) {
@@ -147,6 +146,6 @@ final readonly class Plan
             }
         }
 
-        return $values;
+        return new Program($this, $values);
     }
 }

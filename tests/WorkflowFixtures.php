@@ -16,10 +16,11 @@ trait WorkflowFixtures
     }
 
     /**
-     * @param  list<object>  $nodes
-     * @param  list<object>  $cables
+     * @param  list<stdClass>  $nodes
+     * @param  list<stdClass>  $cables
      * @param  list<object>  $definitions
      * @param  list<object>  $outputs
+     * @return object{root:object{nodes:list<stdClass>,cables:list<stdClass>}&stdClass,interface:object{outputs:list<object>}&stdClass}&stdClass
      */
     private function doc(array $nodes, array $cables = [], array $definitions = [], array $outputs = []): stdClass
     {
@@ -34,6 +35,7 @@ trait WorkflowFixtures
     /**
      * @param  list<object>  $outputs
      * @param  list<object>  $parameters
+     * @return object{graph:stdClass}&stdClass
      */
     private function composition(string $id, object $node, array $outputs, array $parameters = []): stdClass
     {

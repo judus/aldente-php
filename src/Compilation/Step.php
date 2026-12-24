@@ -63,7 +63,15 @@ final class Step
 
     public function type(string $type): string
     {
-        return $type === G\TypeVariable::T->value ? ($this->inferred ?? $type) : $type;
+        if ($this->inferred === null) {
+            return $type;
+        }
+
+        return match ($type) {
+            G\TypeVariable::T->value => $this->inferred,
+            G\TypeVariable::Collection->value, G\TypeVariable::Sequence->value => "list<{$this->inferred}>",
+            default => $type,
+        };
     }
 
     /** Resolve in dependency order, after composition ports have been expanded.
@@ -74,15 +82,20 @@ final class Step
         $common = null;
         $generic = false;
         foreach ($this->inputs as $key => $input) {
-            $variable = $input->type === G\TypeVariable::T->value;
-            $generic = $generic || $variable;
+            $variable = G\TypeVariable::tryFrom($input->type);
+            $generic = $generic || $variable !== null;
             $source = $this->sources[$key] ?? null;
             if (! $source) {
                 continue;
             }
             $signal = $steps[$source->id]->type($source->type);
-            if ($signal === G\TypeVariable::T->value) {
+            if (str_contains($signal, G\TypeVariable::T->value)) {
                 continue;
+            }
+            if ($variable === G\TypeVariable::Collection || $variable === G\TypeVariable::Sequence) {
+                if ($variable !== G\TypeVariable::Sequence || $signal !== G\JsonDocument::class) {
+                    $signal = Signal::element($signal) ?? throw new G\Exceptions\IncompatibleSocket($source->id.'.'.$source->key, $id.'.'.$key, $signal, $input->type);
+                }
             }
             $targets = Signal::targets($signal);
             if ($variable) {

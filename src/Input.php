@@ -4,4 +4,10 @@ declare(strict_types=1);
 
 namespace Werft\Graph;
 
-final readonly class Input extends Port {}
+readonly class Input extends Port
+{
+    public function spec(): array
+    {
+        return parent::spec() + ($this->type === TypeVariable::Sequence->value ? ['alternatives' => [JsonDocument::class]] : []);
+    }
+}

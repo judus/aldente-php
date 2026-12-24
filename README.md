@@ -107,7 +107,7 @@ new Output('person', Person::class, preview: static fn (Person $person): string 
 
 ## Validation and execution
 
-Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each active node executes once per run. Only explicit workflow bindings publish values. Nodes may declare no outputs and return an empty array.
+Compilation checks workflow structure, composition bindings, cycles, assignability, overrides and control constraints. Drafts may have unplugged sockets. Runner checks required connections before resolving any handler and validates wired controls before invoking the receiver. Each active node executes once in its scope, either once per run or once per loop iteration. Only explicit workflow bindings publish values. Nodes may declare no outputs and return an empty array.
 
 Nodes enforce domain rules and permissions. A late failure cannot roll back earlier side effects. Limits are 500 expanded nodes, 256 KiB of workflow JSON and 4 MiB of cumulative string outputs and previews. Object memory and execution time remain the host's responsibility.
 
@@ -155,6 +155,19 @@ An omitted output makes its cables inactive. Values such as false, zero and empt
 - `Routing::Inputs` adds generic inputs, `Routing::Cases` adds generic conditional outputs in group `case`, and `Routing::Map` supplies lookup entries. Read the ordered rows via `$context->routes()`. Rows have stable `id`, `label` and `value` fields.
 
 The runner visits all steps in dependency order. A branch controls its downstream path. Independent sources and side effects upstream of a branch still execute. Unselected public outputs are absent from the result list.
+
+## Typed collections and For Each
+
+Import `CollectionOutput`, `CollectionInput` and `ValueList` from `Werft\Graph`. A producer declares `new CollectionOutput('people', Person::class)` and returns `['people' => new ValueList($people)]` where `$people` is a list. A consumer can declare `new CollectionInput('users', UserInterface::class)` and read `$context->getObject('users', ValueList::class)->items`. The compiler checks element assignability, including class-to-interface relationships. The runner validates every element before downstream execution. Native objects retain identity and collection previews show only the item count. Collect infers its list element type from its incoming cables.
+
+Register `Nodes\LoopSend`, `Nodes\LoopYield`, `Nodes\LoopReturn`, `Nodes\LoopContinue` and `Nodes\LoopBreak` together. The workflow uses ordinary nodes and cables. There is no feedback edge.
+
+1. Connect a typed list or a JSON array document to `loop_send_v1.collection`. The outputs are `item`, zero-based `index`, `count` and an empty typed list called `empty`. JSON elements, including null, arrive as individual `JsonDocument` values.
+2. Process each item and wire the result to `loop_yield_v1.value`. Connect `batch` to `loop_return_v1.batch`. Return concatenates the active batches in input order and emits `results` and `count` once. A typed Collect can contribute multiple items. Use Send's `empty` directly for side effects only. An empty collection returns an empty list. An inactive collection deactivates Return.
+3. Wire an active branch to `loop_continue_v1.trigger` to drop the current item or `loop_break_v1.trigger` to stop with previously collected results. Any active value triggers the action, including false. Use If / Else to turn a boolean into an active branch. The runner evaluates control paths and their dependencies before other work. The first active jump wins. Earlier side effects remain committed.
+4. `$context->iteration()` gives the current Send ID, index, count, item and parent iteration. Outside a loop it returns null. Normal `onError` routing applies within each iteration. An unhandled exception stops the run.
+
+Binding builds a schedule after composition expansion. Each Send opens a scope and exactly one Return closes it. The deepest input scope owns a node, including terminal branches. Independent dependencies execute in the enclosing scope. Join independent loops through their Returns. Only results outside all iterations can be published. Invalid scopes fail before any node runs. Nested loops run sequentially with a shared budget of 10,000 iterations reserved by collection length and 100,000 accumulated entries per run.
 
 ## Handling failures
 
