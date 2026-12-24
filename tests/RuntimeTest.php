@@ -8,6 +8,7 @@ use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Graph\Execution\Runner;
 use Werft\Graph\Nodes\ChangeCase;
+use Werft\Graph\Nodes\Integer;
 use Werft\Graph\Nodes\Join;
 use Werft\Graph\Nodes\Length;
 use Werft\Graph\Nodes\Text;
@@ -39,7 +40,29 @@ final class RuntimeTest extends TestCase
     protected function setUp(): void
     {
         Counted::$calls = 0;
-        $this->runner = new Runner(new Compiler(new Registry([Text::class, ChangeCase::class, Join::class, Length::class, Counted::class])), fn ($class) => new $class);
+        $this->runner = new Runner(new Compiler(new Registry([Text::class, Integer::class, ChangeCase::class, Join::class, Length::class, Counted::class])), fn ($class) => new $class);
+    }
+
+    public function test_integer_defaults_to_zero_and_preserves_safe_integers(): void
+    {
+        foreach ([null, -9_007_199_254_740_991, -1, 42, 9_007_199_254_740_991] as $value) {
+            $node = $this->block('number', 'integer_v1', $value === null ? [] : ['value' => $value]);
+            $doc = $this->doc([$node], outputs: [$this->binding('value', 'number', 'result')]);
+            self::assertSame($value ?? 0, $this->runner->run($doc)[0]['value']);
+        }
+    }
+
+    public function test_integer_rejects_fractional_unsafe_and_string_values(): void
+    {
+        foreach ([1.5, '7', 9_007_199_254_740_992, -9_007_199_254_740_992] as $value) {
+            $node = $this->block('number', 'integer_v1', ['value' => $value]);
+            try {
+                $this->runner->run($this->doc([$node]));
+                self::fail('Invalid integer accepted');
+            } catch (Graph\Exceptions\InvalidControl $e) {
+                self::assertSame('value', $e->field);
+            }
+        }
     }
 
     public function test_geometry_is_validated_but_does_not_affect_execution(): void

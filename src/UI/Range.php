@@ -17,7 +17,7 @@ abstract readonly class Range extends Control
                 throw new InvalidNodeSchema("Use consistent numeric types for $name");
             }
         }
-        if ($min >= $max || $step <= 0 || ($max - $min) / $step > 1000000000 || ! $this->allows($max)) {
+        if ($min >= $max || $step <= 0 || ($step !== 1 && ($max - $min) / $step > 1_000_000_000) || ! $this->allows($max)) {
             throw new InvalidNodeSchema("Invalid range for $name");
         }
         parent::__construct($name, $type, $default, $label, $connectable);
@@ -28,9 +28,16 @@ abstract readonly class Range extends Control
         if (! is_int($value) && ! is_float($value)) {
             return false;
         }
+        if ($value < $this->min || $value > $this->max) {
+            return false;
+        }
+        // Every in-range integer fits a unit step, even across the full safe range.
+        if ($this->step === 1) {
+            return true;
+        }
         $ticks = ($value - $this->min) / $this->step;
 
-        return $value >= $this->min && $value <= $this->max && abs($ticks - round($ticks)) <= 1e-7;
+        return abs($ticks - round($ticks)) <= 1e-7;
     }
 
     abstract protected function kind(): string;

@@ -10,6 +10,8 @@ use Werft\Graph\ValueList;
 
 final class Signal
 {
+    public const MAX_SAFE_INTEGER = 9_007_199_254_740_991;
+
     public const SCALARS = ['int', 'float', 'bool', 'string'];
 
     public static function checkName(string $name, string $label): void
@@ -74,7 +76,7 @@ final class Signal
         }
 
         return match ($type) {
-            'int' => is_int($value) && abs($value) <= 9007199254740991,
+            'int' => is_int($value) && abs($value) <= self::MAX_SAFE_INTEGER,
             'float' => is_float($value) && is_finite($value),
             'bool' => is_bool($value),
             'string' => is_string($value) && mb_check_encoding($value, 'UTF-8'),
