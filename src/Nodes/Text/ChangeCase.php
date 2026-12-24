@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph\Nodes;
+namespace Werft\Graph\Nodes\Text;
 
 use Werft\Graph\ExecutionContextInterface;
 use Werft\Graph\Input;

@@ -16,8 +16,8 @@ use Werft\Graph\InputPolicy;
 use Werft\Graph\JsonDocument;
 use Werft\Graph\NodeError;
 use Werft\Graph\NodeInterface;
-use Werft\Graph\Nodes\LoopBreak;
-use Werft\Graph\Nodes\LoopContinue;
+use Werft\Graph\Nodes\Collections\LoopBreak;
+use Werft\Graph\Nodes\Collections\LoopContinue;
 use Werft\Graph\Validation\Signal;
 use Werft\Graph\ValueList;
 

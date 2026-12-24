@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Werft\Graph\Compilation;
 
 use Werft\Graph\Exceptions\InvalidGraph;
-use Werft\Graph\Nodes\LoopBreak;
-use Werft\Graph\Nodes\LoopContinue;
+use Werft\Graph\Nodes\Collections\LoopBreak;
+use Werft\Graph\Nodes\Collections\LoopContinue;
 
 /** Topological instructions for the root and each For Each body. */
 final readonly class Program

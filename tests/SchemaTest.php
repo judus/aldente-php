@@ -179,7 +179,7 @@ final class SchemaTest extends TestCase
 
     public function test_generic_branch_preserves_native_objects_through_a_composition_and_an_interface_merge(): void
     {
-        $compiler = new Compiler(new Registry([People::class, Graph\Nodes\IfElse::class, Graph\Nodes\Merge::class, InspectorNode::class]));
+        $compiler = new Compiler(new Registry([People::class, Graph\Nodes\Flow\IfElse::class, Graph\Nodes\Flow\Merge::class, InspectorNode::class]));
         $runner = new Runner($compiler, fn ($class) => new $class);
         $router = $this->composition('branch', $this->block('fork', 'if_else_v1'), [
             $this->binding('yes', 'fork', 'true'), $this->binding('no', 'fork', 'false'),

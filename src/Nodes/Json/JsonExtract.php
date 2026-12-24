@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph\Nodes;
+namespace Werft\Graph\Nodes\Json;
 
 use Werft\Graph as G;
 

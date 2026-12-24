@@ -35,7 +35,7 @@ final class FlowTest extends TestCase
     private function runner(array $nodes): Runner
     {
         return new Runner(new G\Compilation\Compiler(new G\Catalog\Registry($nodes)), static function (string $class) {
-            self::assertNotSame(Nodes\Length::class, $class, 'An inactive node was resolved');
+            self::assertNotSame(Nodes\Text\Length::class, $class, 'An inactive node was resolved');
 
             return new $class;
         });
@@ -45,7 +45,7 @@ final class FlowTest extends TestCase
     {
         $doc = $this->doc([$this->block('a', 'choice_v1'), $this->block('b', 'length_v1')], [$this->wire('a', 'b', 'text', 'b')], outputs: [$this->binding('yes', 'a', 'a'), $this->binding('no', 'b', 'result')]);
         $skips = [];
-        $out = $this->runner([Choice::class, Nodes\Length::class])->run($doc, [], static function (Frame $frame) use (&$skips): void {
+        $out = $this->runner([Choice::class, Nodes\Text\Length::class])->run($doc, [], static function (Frame $frame) use (&$skips): void {
             if ($frame->skipped) {
                 $skips[] = $frame->id;
             }
@@ -56,7 +56,7 @@ final class FlowTest extends TestCase
 
     public function test_inactive_control_cable_never_falls_back_to_the_local_value(): void
     {
-        $runner = $this->runner([Choice::class, Nodes\RaiseError::class]);
+        $runner = $this->runner([Choice::class, Nodes\Errors\RaiseError::class]);
         $doc = $this->doc([$this->block('choice', 'choice_v1'), $this->block('fail', 'raise_error_v1')], [$this->wire('choice', 'fail', 'message', 'b')]);
         self::assertSame([], $runner->run($doc));
     }
@@ -68,7 +68,7 @@ final class FlowTest extends TestCase
         $def = $this->composition('wrapped', $raise, [$this->binding('problem', 'a', 'onError')]);
         $doc = $this->doc([$this->block('b', 'wrapped')], definitions: [$def], outputs: [$this->binding('raw', 'b', 'problem')]);
         $this->expectException(G\Exceptions\InvalidGraph::class);
-        $this->runner([Nodes\RaiseError::class])->run($doc);
+        $this->runner([Nodes\Errors\RaiseError::class])->run($doc);
     }
 
     public function test_groups_require_exactly_one_output(): void
@@ -85,7 +85,7 @@ final class FlowTest extends TestCase
 
     public function test_error_is_a_live_object_and_disconnected_errors_fail(): void
     {
-        $runner = $this->runner([Nodes\RaiseError::class, Nodes\ErrorDetails::class]);
+        $runner = $this->runner([Nodes\Errors\RaiseError::class, Nodes\Errors\ErrorDetails::class]);
         $raise = $this->block('a', 'raise_error_v1', ['message' => 'secret']);
         $raise->onError = true;
         $doc = $this->doc([$raise, $this->block('b', 'error_details_v1')], [$this->wire('a', 'b', 'error', 'onError')], outputs: [$this->binding('details', 'b', 'exception')]);
@@ -108,7 +108,7 @@ final class FlowTest extends TestCase
 
     public function test_last_skipped_handler_fails_before_an_unrelated_step_and_reports_the_original_error(): void
     {
-        $runner = $this->runner([Nodes\RaiseError::class, Nodes\Compare::class, Nodes\Text::class]);
+        $runner = $this->runner([Nodes\Errors\RaiseError::class, Nodes\Flow\Compare::class, Nodes\Values\Text::class]);
         $a = $this->block('a', 'raise_error_v1');
         $b = $this->block('b', 'text_v1');
         $a->onError = $b->onError = true;
@@ -132,7 +132,7 @@ final class FlowTest extends TestCase
 
     public function test_contract_errors_and_explicit_failure_bypass_error_routing(): void
     {
-        $runner = $this->runner([Choice::class, Nodes\RaiseError::class, Nodes\FailWorkflow::class, Nodes\ErrorDetails::class]);
+        $runner = $this->runner([Choice::class, Nodes\Errors\RaiseError::class, Nodes\Errors\FailWorkflow::class, Nodes\Errors\ErrorDetails::class]);
         $bad = $this->block('bad', 'choice_v1', ['branch' => 'both']);
         $bad->onError = true;
         $fail = $this->block('fail', 'fail_workflow_v1');
@@ -154,7 +154,7 @@ final class FlowTest extends TestCase
 
     public function test_switch_keeps_stable_case_ids_and_merges_only_one_active_input(): void
     {
-        $runner = $this->runner([Nodes\Text::class, Nodes\SwitchCase::class, Nodes\Merge::class, Nodes\Length::class]);
+        $runner = $this->runner([Nodes\Values\Text::class, Nodes\Flow\SwitchCase::class, Nodes\Flow\Merge::class, Nodes\Text\Length::class]);
         $switch = $this->block('route', 'switch_v1', ['selector' => 'x']);
         $switch->routes = [(object) ['id' => 'c1', 'label' => 'Paid', 'value' => 'x']];
         $doc = $this->doc([$this->block('s', 'text_v1'), $switch, $this->block('merge', 'merge_v1'), $this->block('skip', 'length_v1')], [
@@ -169,7 +169,7 @@ final class FlowTest extends TestCase
 
     public function test_select_preserves_empty_values_and_a_wired_condition_overrides_the_toggle(): void
     {
-        $runner = $this->runner([Nodes\Text::class, Nodes\Compare::class, Nodes\Select::class]);
+        $runner = $this->runner([Nodes\Values\Text::class, Nodes\Flow\Compare::class, Nodes\Flow\Select::class]);
         $select = $this->block('select', 'select_v1', ['condition' => false]);
         $doc = $this->doc([
             $this->block('original', 'text_v1', ['text' => 'Sea']),
@@ -193,7 +193,7 @@ final class FlowTest extends TestCase
             $this->wire('branch', 'select', 'ifTrue', 'a'),
             $this->wire('branch', 'select', 'ifFalse', 'b'),
         ], outputs: [$this->binding('value', 'select', 'result')]);
-        self::assertSame([], $this->runner([Choice::class, Nodes\Select::class])->run($doc));
+        self::assertSame([], $this->runner([Choice::class, Nodes\Flow\Select::class])->run($doc));
     }
 
     public function test_select_rejects_incompatible_alternatives_before_execution(): void
@@ -209,12 +209,12 @@ final class FlowTest extends TestCase
         ]);
         $this->expectException(G\Exceptions\InvalidGraph::class);
         $this->expectExceptionMessage('No common input type');
-        $this->runner([Nodes\Text::class, Nodes\Length::class, Nodes\Select::class])->run($doc);
+        $this->runner([Nodes\Values\Text::class, Nodes\Text\Length::class, Nodes\Flow\Select::class])->run($doc);
     }
 
     public function test_merge_rejects_multiple_values_and_coalesce_uses_port_order(): void
     {
-        $runner = $this->runner([Nodes\Text::class, Nodes\Merge::class, Nodes\Coalesce::class, Nodes\Collect::class]);
+        $runner = $this->runner([Nodes\Values\Text::class, Nodes\Flow\Merge::class, Nodes\Flow\Coalesce::class, Nodes\Collections\Collect::class]);
         $merge = $this->block('m', 'coalesce_v1');
         $doc = $this->doc([$this->block('b', 'text_v1', ['text' => 'second']), $this->block('a', 'text_v1', ['text' => 'first']), $merge], [$this->wire('b', 'm', 'b'), $this->wire('a', 'm', 'a')], outputs: [$this->binding('value', 'm', 'result')]);
         $outputs2 = $runner->run($doc);
@@ -229,7 +229,7 @@ final class FlowTest extends TestCase
 
     public function test_incompatible_routed_values_fail_before_any_node_executes(): void
     {
-        $runner = $this->runner([Nodes\Text::class, Nodes\IfElse::class, Nodes\Length::class, Nodes\Merge::class]);
+        $runner = $this->runner([Nodes\Values\Text::class, Nodes\Flow\IfElse::class, Nodes\Text\Length::class, Nodes\Flow\Merge::class]);
         $doc = $this->doc([$this->block('s', 'text_v1'), $this->block('r', 'if_else_v1'), $this->block('n', 'length_v1'), $this->block('m', 'merge_v1')], [$this->wire('s', 'r', 'value'), $this->wire('r', 'n', 'text', 'true'), $this->wire('n', 'm', 'a'), $this->wire('r', 'm', 'b', 'false')]);
         $this->expectException(G\Exceptions\InvalidGraph::class);
         $runner->run($doc);

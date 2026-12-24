@@ -9,12 +9,25 @@ Start with the authoring API in `src/`. NodeInterface and ExecutionContextInterf
 | Folder | Responsibility |
 | --- | --- |
 | UI | Control definitions, layout and reusable groups |
-| Nodes | Built-in node implementations |
+| Nodes | Built-ins by purpose, listed below |
 | Catalog | Registry of executable classes and their schemas |
 | Compilation | Compile workflows and expand compositions into steps and slots |
 | Execution | Resolve inputs, run the steps and publish named results |
 | Validation | Validate documents, signal types, names and lengths |
 | Exceptions | Report workflow, node contract and runtime failures |
+
+### Built-in nodes
+
+The registry uses PHP class names. Saved graphs use stable node type IDs. Update imports in custom registries to match the folders under `Werft\Graph\Nodes`.
+
+| Namespace | Implementations |
+| --- | --- |
+| [Values](src/Nodes/Values) | Text and Integer |
+| [Text](src/Nodes/Text) | ChangeCase, Join, Length, PreviewText and OutputText |
+| [Json](src/Nodes/Json) | JsonDecode, JsonEncode and JsonExtract |
+| [Flow](src/Nodes/Flow) | Compare, IfElse, Select, Merge, Coalesce, SwitchCase and ValueMap |
+| [Collections](src/Nodes/Collections) | Collect, Flatten, ForEachNode, LoopBreak and LoopContinue |
+| [Errors](src/Nodes/Errors) | ErrorDetails, FailWorkflow and RaiseError |
 
 ## Passing a PDF
 
@@ -154,7 +167,7 @@ An omitted output makes its cables inactive. Values such as false, zero and empt
 - `InputPolicy::Any` runs when at least one input is active. Read `$context->values()` for the active values in declared order and any local controls. `isConnected()` describes wiring even when a source is inactive.
 - `Routing::Inputs` adds generic inputs, `Routing::Cases` adds generic conditional outputs in group `case`, and `Routing::Map` supplies lookup entries. Read the ordered rows via `$context->routes()`. Rows have stable `id`, `label` and `value` fields.
 
-`Nodes\Select` (`select_v1`) chooses between two active values of a common type. The boolean `condition` toggle defaults to true and accepts a cable. The `result` output carries `ifTrue` or `ifFalse` unchanged. Both upstream paths run. An inactive input skips Select. To run only one downstream path, route the value with If / Else and join the active path with Merge.
+`Nodes\Flow\Select` (`select_v1`) chooses between two active values of a common type. The boolean `condition` toggle defaults to true and accepts a cable. The `result` output carries `ifTrue` or `ifFalse` unchanged. Both upstream paths run. An inactive input skips Select. To run only one downstream path, route the value with If / Else and join the active path with Merge.
 
 The runner visits all steps in dependency order. A branch controls its downstream path. Independent sources and side effects upstream of a branch still execute. Unselected public outputs are absent from the result list.
 
@@ -164,7 +177,7 @@ Import `CollectionOutput`, `CollectionInput` and `ValueList` from `Werft\Graph`.
 
 Pass `bottomPorts: ['send', 'index', 'count', 'return']` to `NodeSchema::create` to place standalone input and output sockets in an ordered bottom row. Each ID must uniquely identify a socket. Connectable controls stay on their field rows. Socket placement affects presentation only.
 
-Register `Nodes\ForEachNode`, `Nodes\Flatten`, `Nodes\LoopContinue` and `Nodes\LoopBreak`.
+Register `Nodes\Collections\ForEachNode`, `Nodes\Collections\Flatten`, `Nodes\Collections\LoopContinue` and `Nodes\Collections\LoopBreak`.
 
 1. Connect a typed list or JSON array document to `for_each_v1.collection`. The outputs `send`, zero-based `index` and `count` drive the per-item branch. JSON elements, including null, arrive as individual `JsonDocument` values.
 2. Wire the processed value back to `return` on the same node. Each active return contributes one entry in input order. `results` is a new list typed by the return cable. `resultCount` counts those entries. An empty collection or an unwired Return produces an empty list. An inactive collection deactivates the loop. Connect Send directly to Return to keep the original items while filtering with Continue or Break.

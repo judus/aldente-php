@@ -7,11 +7,11 @@ use Werft\Graph\Catalog\Registry;
 use Werft\Graph\Compilation\Compiler;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Graph\Execution\Runner;
-use Werft\Graph\Nodes\ChangeCase;
-use Werft\Graph\Nodes\Integer;
-use Werft\Graph\Nodes\Join;
-use Werft\Graph\Nodes\Length;
-use Werft\Graph\Nodes\Text;
+use Werft\Graph\Nodes\Text\ChangeCase;
+use Werft\Graph\Nodes\Text\Join;
+use Werft\Graph\Nodes\Text\Length;
+use Werft\Graph\Nodes\Values\Integer;
+use Werft\Graph\Nodes\Values\Text;
 
 require_once __DIR__.'/WorkflowFixtures.php';
 

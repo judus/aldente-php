@@ -35,7 +35,7 @@ final class Step
 
     public function isLoop(): bool
     {
-        return $this->operation->class === G\Nodes\ForEachNode::class;
+        return $this->operation->class === G\Nodes\Collections\ForEachNode::class;
     }
 
     public function isReturn(string $key): bool

@@ -48,7 +48,7 @@ final class LoopTest extends TestCase
 
     private function runner(bool $invalid = false): G\Execution\Runner
     {
-        $registry = new G\Catalog\Registry([LoopPeople::class, LoopUsers::class, Nodes\ForEachNode::class, Nodes\Flatten::class, Nodes\LoopBreak::class, Nodes\LoopContinue::class, Nodes\JsonDecode::class, Nodes\JsonExtract::class, Nodes\JsonEncode::class, Nodes\SwitchCase::class, Nodes\Text::class, Nodes\Join::class, Nodes\IfElse::class, Nodes\Collect::class]);
+        $registry = new G\Catalog\Registry([LoopPeople::class, LoopUsers::class, Nodes\Collections\ForEachNode::class, Nodes\Collections\Flatten::class, Nodes\Collections\LoopBreak::class, Nodes\Collections\LoopContinue::class, Nodes\Json\JsonDecode::class, Nodes\Json\JsonExtract::class, Nodes\Json\JsonEncode::class, Nodes\Flow\SwitchCase::class, Nodes\Values\Text::class, Nodes\Text\Join::class, Nodes\Flow\IfElse::class, Nodes\Collections\Collect::class]);
 
         return new G\Execution\Runner(new G\Compilation\Compiler($registry), static fn (string $class) => $class === LoopPeople::class ? new LoopPeople(new LoopPerson, $invalid) : new $class);
     }

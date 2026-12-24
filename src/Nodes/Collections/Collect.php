@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Graph\Nodes;
+namespace Werft\Graph\Nodes\Collections;
 
 use Werft\Graph as G;
 

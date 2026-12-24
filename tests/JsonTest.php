@@ -16,7 +16,7 @@ final class JsonTest extends TestCase
 
     public function test_document_and_extracted_subtree_travel_on_typed_sockets(): void
     {
-        $registry = new G\Catalog\Registry([Nodes\JsonDecode::class, Nodes\JsonExtract::class, Nodes\JsonEncode::class]);
+        $registry = new G\Catalog\Registry([Nodes\Json\JsonDecode::class, Nodes\Json\JsonExtract::class, Nodes\Json\JsonEncode::class]);
         $runner = new G\Execution\Runner(new G\Compilation\Compiler($registry), static fn (string $class) => new $class);
         $text = str_repeat('🌊', 200);
         $doc = $this->doc([
@@ -60,7 +60,7 @@ final class JsonTest extends TestCase
                 return ['name' => 'Ada'];
             }
         };
-        $encode = new Nodes\JsonEncode;
+        $encode = new Nodes\Json\JsonEncode;
         $ctx = new ExecutionContext('a', ['value' => new G\ValueList([$contact, false]), 'pretty' => false], ['value']);
         self::assertSame('[{"name":"Ada"},false]', $encode->execute($ctx)['json']);
         $this->expectException(G\Exceptions\InvalidJson::class);
