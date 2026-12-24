@@ -7,6 +7,8 @@ use Werft\Graph\Nodes\Collect;
 use Werft\Graph\Nodes\Compare;
 use Werft\Graph\Nodes\ErrorDetails;
 use Werft\Graph\Nodes\FailWorkflow;
+use Werft\Graph\Nodes\Flatten;
+use Werft\Graph\Nodes\ForEachNode;
 use Werft\Graph\Nodes\IfElse;
 use Werft\Graph\Nodes\Join;
 use Werft\Graph\Nodes\JsonDecode;
@@ -15,9 +17,6 @@ use Werft\Graph\Nodes\JsonExtract;
 use Werft\Graph\Nodes\Length;
 use Werft\Graph\Nodes\LoopBreak;
 use Werft\Graph\Nodes\LoopContinue;
-use Werft\Graph\Nodes\LoopReturn;
-use Werft\Graph\Nodes\LoopSend;
-use Werft\Graph\Nodes\LoopYield;
 use Werft\Graph\Nodes\Merge;
 use Werft\Graph\Nodes\OutputText;
 use Werft\Graph\Nodes\PreviewText;
@@ -67,9 +66,8 @@ return [
         Merge::class,
         Coalesce::class,
         Collect::class,
-        LoopSend::class,
-        LoopYield::class,
-        LoopReturn::class,
+        ForEachNode::class,
+        Flatten::class,
         LoopBreak::class,
         LoopContinue::class,
         SwitchCase::class,

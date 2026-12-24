@@ -6,4 +6,4 @@ Set onError to true on the node instance. Wire its onError port to error_details
 
 Handled failures can complete with completed_with_errors. An unhandled failure stops execution. Tool errors use the separate troubleshooting contract.
 
-For collection iteration, read the loops topic before wiring Send, Yield, Return, Continue or Break.
+For collection iteration, read the loops topic before wiring For Each, Flatten, Continue or Break.

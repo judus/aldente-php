@@ -100,13 +100,13 @@ The worker retains native PHP objects in memory. Restarting the process loses su
 
 ## For Each in Studio
 
-Add **For Each · Send** from the node picker to get a connected Send → Yield → Return. Drag **Database Query → Rows** to **Collection**. Insert **JSON Extract** between **Item** and **Yield** and select a field such as `/name`. Connect **Return → Results** to **JSON Encode → Value** and **JSON** to **Output text**. Queue the workflow to get one ordered JSON array.
+Add **For Each** from the node picker. Drag **Database Query → Rows** to **Collection**. Connect **Send** to **JSON Extract → Document**, enter `/name` and wire **Text** back to **Return** on the right of For Each. Connect **Results** to **JSON Encode → Value** and **JSON** to **Output Text**. Queue the workflow to get one ordered JSON array.
 
-Right-click Send and choose **Collapse loop into composition**. Name the composition, open it to edit the body, save it to the library or choose **Expand loop** to restore inline nodes. External cables remain connected. The same workflow format supports nested loops and compositions inside the body.
+Right-click For Each and choose **Collapse loop into composition**. Name the composition, open it to edit the body, save it to the library or choose **Expand loop** to restore inline nodes. External cables remain connected. The same workflow format supports nested loops and compositions inside the body.
 
-Send opens an iteration for every item. Each node that depends on its outputs runs inside the loop until Return. Break and Continue take active branch signals. Route handled failures to Continue to skip the failed item. Use **No yield → Return** to run side effects without collecting values. Set a breakpoint in the body to inspect each iteration. Use unique save paths when you want separate files. Reusing an exact path overwrites earlier iterations.
+Send, Index and Count drive the per-item branches. Each active Return contributes one value to Results. A returned list stays nested. Use **Flatten** to concatenate one level of typed lists. Break and Continue take active branch signals. Route handled failures to Continue to skip the failed item. Leave Return disconnected to run side effects alone. Set a breakpoint in the body to inspect each iteration. Use unique save paths when you want separate files. Reusing an exact path overwrites earlier iterations.
 
-The default catalog includes all five loop nodes. Hosts with an explicit node list must register `LoopSend`, `LoopYield`, `LoopReturn`, `LoopBreak` and `LoopContinue` from `Werft\Graph\Nodes`. See the PHP runtime guide for collection contracts and execution limits.
+Hosts with an explicit node list can register `ForEachNode`, `Flatten`, `LoopBreak` and `LoopContinue` from `Werft\Graph\Nodes`. See the PHP runtime guide for collection contracts and execution limits.
 
 ## Branches and error handling
 
