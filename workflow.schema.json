@@ -22,9 +22,13 @@
       "additionalProperties": false
     },
     "extent": { "type": "number", "minimum": 1, "maximum": 8192 },
+    "annotationFields": {"id": {"type": "string", "pattern": "^(?!(?:constructor|toString|valueOf|toLocaleString|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|__proto__|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)$)[a-zA-Z0-9_-]{1,64}$"}, "tint": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "maxLength": 7}, "position": {"$ref": "#/$defs/point"}, "size": {"type": "object", "properties": {"width": {"$ref": "#/$defs/extent"}, "height": {"$ref": "#/$defs/extent"}}, "required": ["width"], "additionalProperties": false}},
+    "note": {"type": "object", "properties": {"kind": {"const": "note"}, "id": {"$ref": "#/$defs/annotationFields/id"}, "tint": {"$ref": "#/$defs/annotationFields/tint"}, "position": {"$ref": "#/$defs/annotationFields/position"}, "size": {"$ref": "#/$defs/annotationFields/size"}, "text": {"type": "string", "maxLength": 4096, "minLength": 0}}, "required": ["kind", "text", "position", "tint", "id"], "additionalProperties": false},
+    "frame": {"type": "object", "properties": {"kind": {"const": "frame"}, "id": {"$ref": "#/$defs/annotationFields/id"}, "tint": {"$ref": "#/$defs/annotationFields/tint"}, "position": {"$ref": "#/$defs/annotationFields/position"}, "size": {"$ref": "#/$defs/annotationFields/size"}, "text": {"type": "string", "maxLength": 80, "minLength": 1}, "members": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/annotationFields/id"}}}, "required": ["kind", "text", "position", "tint", "id", "members"], "additionalProperties": false},
     "graph": {
       "type": "object",
       "properties": {
+        "annotations": {"type":"array","maxItems":128,"items":{"oneOf":[{"$ref":"#/$defs/note"},{"$ref":"#/$defs/frame"}]}},
         "nodes": {
           "type": "array",
           "items": {

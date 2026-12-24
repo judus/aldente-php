@@ -89,6 +89,18 @@ final class RuntimeTest extends TestCase
         $this->runner->run($this->doc([$node]));
     }
 
+    public function test_visual_objects_are_inert_and_frame_references_are_checked(): void
+    {
+        $doc = $this->doc([$this->block('a', 'text_v1')], outputs: [$this->binding('value', 'a', 'result')]);
+        $before = $this->runner->run($doc);
+        $frame = (object) ['id' => 'frame', 'kind' => 'frame', 'members' => ['a'], 'tint' => '#456abc', 'text' => 'Group', 'position' => (object) ['x' => 0, 'y' => 0]];
+        $doc->root->annotations = [$frame];
+        self::assertSame($before, $this->runner->run($doc));
+        $frame->members = ['missing'];
+        $this->expectException(InvalidGraph::class);
+        $this->runner->run($doc);
+    }
+
     public function test_nested_instances_and_overrides(): void
     {
         $source = $this->block('a', 'text_v1');

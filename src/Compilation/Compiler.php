@@ -19,7 +19,7 @@ use Werft\Graph\Validation\TextLength;
  * @phpstan-type Endpoint object{node:string,port:string}
  * @phpstan-type Binding object{id:string,target:Endpoint}
  * @phpstan-type Block object{id:string,type:string,values:stdClass,onError?:bool,asType?:string,routes?:list<object{id:string,label:string,value:string}>}&stdClass
- * @phpstan-type Scene object{nodes:list<Block>,cables:list<object{from:Endpoint,to:Endpoint}>}&stdClass
+ * @phpstan-type Scene object{annotations?:list<object{id:string,kind:string,text:string,members?:list<string>}>,nodes:list<Block>,cables:list<object{from:Endpoint,to:Endpoint}>}&stdClass
  * @phpstan-type Definition object{id:string,name:string,graph:Scene,inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>,publication?:object{family:string,version:int}}&stdClass
  * @phpstan-type Contract object{inputs:list<Binding>,outputs:list<Binding>,parameters:list<Binding>}&stdClass
  * @phpstan-type Workflow object{root:Scene,definitions:list<Definition>,interface?:Contract}&stdClass
@@ -68,6 +68,10 @@ final class Compiler
     public function compile(mixed $doc): Plan
     {
         $this->validate($doc);
+        $this->validateAppearance($doc->root);
+        foreach ($doc->definitions as $definition) {
+            $this->validateAppearance($definition->graph);
+        }
         $this->definitions = $this->reached = [];
         foreach ($doc->definitions as $d) {
             if (isset($this->definitions[$d->id]) || $this->registry->get($d->id) || ! $d->graph->nodes || trim($d->name) === '' || TextLength::utf16($d->name) > 48) {
@@ -85,6 +89,26 @@ final class Compiler
         }
 
         return new Plan($root, $ports);
+    }
+
+    /** @param Scene $graph */
+    private function validateAppearance(stdClass $graph): void
+    {
+        $nodes = array_fill_keys(array_column($graph->nodes, 'id'), true);
+        $ids = $nodes;
+        $assigned = [];
+        foreach ($graph->annotations ?? [] as $item) {
+            if (isset($ids[$item->id]) || TextLength::utf16($item->text) > ($item->kind === 'note' ? 4096 : 80)) {
+                throw new InvalidGraph('Duplicate annotation ID or oversized text');
+            }
+            $ids[$item->id] = true;
+            foreach ($item->members ?? [] as $id) {
+                if (! isset($nodes[$id]) || isset($assigned[$id])) {
+                    throw new InvalidGraph('Unknown or repeated frame member');
+                }
+                $assigned[$id] = true;
+            }
+        }
     }
 
     /** @param Scene $graph
