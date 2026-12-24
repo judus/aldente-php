@@ -7,84 +7,78 @@ namespace Werft\Graph\Compilation;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Graph\Nodes\LoopBreak;
 use Werft\Graph\Nodes\LoopContinue;
-use Werft\Graph\Nodes\LoopReturn;
-use Werft\Graph\Nodes\LoopSend;
-use Werft\Graph\Nodes\LoopYield;
 
-/** Topological instructions per Send. A Return executes its whole child scope as one parent instruction. */
+/** Topological instructions for the root and each For Each body. */
 final readonly class Program
 {
     /** @var array<string,list<string>> */
     public array $scopes;
-
-    /** @var array<string,string> Return to Send */
-    public array $loops;
 
     /** @param array<string,array<string,string|bool|float|int|object>> $values */
     public function __construct(public Plan $plan, public array $values)
     {
         /** @var array<string,list<string>> $paths */
         $paths = [];
-        $ends = $loops = $members = $controls = $dependencies = [];
+        $members = ['' => []];
+        $controls = $dependencies = [];
         foreach ($plan->steps as $key => $step) {
             $id = (string) $key;
             $path = [];
-            foreach ($step->sources as $source) {
-                $other = $paths[$source->id];
+            foreach ($step->sources as $input => $source) {
+                if ($step->isReturn($input)) {
+                    continue;
+                }
+                $other = self::path($source, $paths, $plan);
                 if (array_slice($path, 0, count($other)) === $other) {
                     continue;
                 }
                 if (array_slice($other, 0, count($path)) !== $path) {
-                    throw new InvalidGraph("Cannot join independent iterations at $id. Connect their Return outputs instead.");
+                    throw new InvalidGraph("Cannot join independent iterations at $id. Connect their Results outputs instead.");
                 }
                 $path = $other;
             }
             $node = $step->operation->class;
-            if ($node === LoopSend::class) {
-                $path[] = $id;
-            } elseif ($node === LoopReturn::class) {
-                $send = array_pop($path);
-                if ($send === null || isset($ends[$send])) {
-                    throw new InvalidGraph("Return $id needs a path from exactly one open Send. Use one Return per loop.");
-                }
-                $ends[$send] = $id;
-                $loops[$id] = $send;
-            } elseif (in_array($node, [LoopBreak::class, LoopContinue::class, LoopYield::class], true)) {
+            if ($step->isLoop()) {
+                $members[$id] = [];
+            } elseif (in_array($node, [LoopBreak::class, LoopContinue::class], true)) {
                 if (! $path) {
                     throw new InvalidGraph("$id must be inside a For Each branch");
                 }
-                if ($node !== LoopYield::class) {
-                    $controls[end($path)][] = $id;
-                }
+                $controls[end($path)][] = $id;
             }
             $paths[$id] = $path;
             $members[$path ? end($path) : ''][] = $id;
         }
         foreach ($plan->outputs as $slot) {
-            if ($paths[$slot->id]) {
-                throw new InvalidGraph("Publish results through Return instead of iteration output $slot->id");
+            if (self::path($slot, $paths, $plan)) {
+                throw new InvalidGraph("Publish results through Results instead of iteration output $slot->id");
             }
         }
         // Hoist dependencies entering a loop, including those feeding side-effect-only branches.
         foreach ($plan->steps as $key => $step) {
             $id = (string) $key;
             $path = $paths[$id];
-            if ($step->operation->class === LoopSend::class && ! isset($ends[$id])) {
-                throw new InvalidGraph("Send $id needs a Return. Connect Yield or No yield to Return.");
-            }
-            if (isset($loops[$id])) {
-                continue;
-            }
-            foreach ($step->sources as $source) {
+            foreach ($step->sources as $input => $source) {
+                if ($step->isReturn($input)) {
+                    if ($source->key === 'onError' || self::path($source, $paths, $plan) !== [...$path, $id]) {
+                        throw new InvalidGraph("Return must come from the current iteration of $id");
+                    }
+
+                    continue;
+                }
+                $producer = $plan->steps[$source->id];
+                if ($producer->isLoop() && ! $producer->isCompletion($source->key)) {
+                    continue;
+                }
                 $depth = count($paths[$source->id]);
                 if ($depth < count($path) && $source->key === 'onError') {
                     throw new InvalidGraph("Handle errors in the scope that produced them before entering $id");
                 }
-                $target = isset($path[$depth]) ? ($ends[$path[$depth]] ?? throw new InvalidGraph("Missing Return for {$path[$depth]}")) : $id;
+                $target = $path[$depth] ?? $id;
                 $dependencies[$target][] = $source->id;
             }
         }
-        $scopes = ['' => []];
+        $scopes = [];
         foreach ($members as $scope => $ids) {
             $visited = [];
             $ordered = [];
@@ -94,7 +88,19 @@ final readonly class Program
             $scopes[(string) $scope] = $ordered;
         }
         $this->scopes = $scopes;
-        $this->loops = $loops;
+    }
+
+    /** @param array<string,list<string>> $paths
+     * @return list<string> */
+    private static function path(Slot $source, array $paths, Plan $plan): array
+    {
+        $step = $plan->steps[$source->id];
+        $path = $paths[$source->id];
+        if ($step->isLoop() && ! $step->isCompletion($source->key)) {
+            $path[] = $source->id;
+        }
+
+        return $path;
     }
 
     /** @param array<string,list<string>> $dependencies

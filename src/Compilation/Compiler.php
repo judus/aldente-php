@@ -139,6 +139,9 @@ final class Compiler
             $op = $this->registry->get($n->type);
             if ($op) {
                 $ports = $this->leaf($id, $op, $n);
+                if ($this->steps[$id]->isLoop()) {
+                    $edges[$n->id][] = $n->id.'#done';
+                }
             } else {
                 if (isset($n->onError) || isset($n->asType) || isset($n->routes)) {
                     throw new InvalidGraph('Unexpected composition settings');
@@ -164,7 +167,15 @@ final class Compiler
             if ($a->key === 'onError') {
                 $this->steps[$a->id]->errorConsumers++;
             }
-            $edges[$c->from->node][] = $c->to->node;
+            $from = $c->from->node;
+            $to = $c->to->node;
+            if ($a->id === $prefix.$from && $this->steps[$a->id]->isCompletion($a->key)) {
+                $from .= '#done';
+            }
+            if ($step->isReturn($b->key)) {
+                $to .= '#done';
+            }
+            $edges[$from][] = $to;
         }
         $seen = [];
         foreach ($graph->nodes as $node) {
@@ -178,6 +189,9 @@ final class Compiler
                 foreach ($bindings as $binding) {
                     $target = $binding->target;
                     $slot = $children[$target->node][$side][$target->port] ?? throw new InvalidGraph('Unknown public binding');
+                    if ($side === 'inputs' && $this->steps[$slot->id]->isReturn($slot->key)) {
+                        throw new InvalidGraph('Return must be connected inside the loop');
+                    }
                     if (isset($used[$slot->id][$slot->key]) || isset($public[$side][$binding->id]) || ($side === 'inputs' && isset($this->steps[$slot->id]->sources[$slot->key]))) {
                         throw new InvalidGraph('Duplicate or occupied binding');
                     }

@@ -59,10 +59,10 @@ final readonly class Runner
     {
         $program = $state->program;
         foreach ($program->scopes[$iteration->send ?? ''] as $id) {
-            $send = $program->loops[$id] ?? null;
-            $batch = $send === null ? null : $this->loop($state, $send, $id, $iteration);
-            $state->cache[$id] = $this->evaluate($id, $state, $iteration, $batch);
             $step = $program->plan->steps[$id];
+            $state->cache[$id] = $step->isLoop()
+                ? $this->loop($state, $id, $iteration)
+                : $this->evaluate($id, $state, $iteration);
             $class = $step->operation->class;
             if ($class === LoopBreak::class || $class === LoopContinue::class) {
                 $trigger = $step->sources['trigger'];
@@ -75,32 +75,39 @@ final readonly class Runner
         return null;
     }
 
-    private function loop(RunState $state, string $send, string $return, ?Iteration $parent): ?ValueList
+    /** @return array{}|array{results:ValueList,resultCount:int} */
+    private function loop(RunState $state, string $send, ?Iteration $parent): array
     {
         $program = $state->program;
         $source = $program->plan->steps[$send]->sources['collection'] ?? null;
         $collection = $source ? ($state->cache[$source->id][$source->key] ?? null) : $program->values[$send]['collection'];
         if ($collection === null) {
-            return null;
+            if ($state->observe) {
+                ($state->observe)(new Frame($send, $program->plan->steps[$send], [], [], skipped: true, iteration: $parent));
+            }
+
+            return [];
         }
         $items = $collection instanceof JsonDocument ? $collection->jsonSerialize() : ($collection instanceof ValueList ? $collection->items : null);
         if (! is_array($items) || ! array_is_list($items)) {
-            throw new InvalidGraph("Send $send requires a JSON array or a typed collection");
+            throw new InvalidGraph("For Each $send requires a JSON array or a typed collection");
         }
         $count = count($items);
         if ($count > $state->iterations) {
-            throw new InvalidGraph("Send $send exceeds the remaining run budget of $state->iterations iterations");
+            throw new InvalidGraph("For Each $send exceeds the remaining run budget of $state->iterations iterations");
         }
         $state->iterations -= $count;
-        $target = $program->plan->steps[$return]->sources['batch'];
+        $target = $program->plan->steps[$send]->sources['return'] ?? null;
         $results = [];
         foreach ($items as $index => $value) {
             if ($collection instanceof JsonDocument) {
                 $value = JsonDocument::fromValue($value);
             }
             $iteration = new Iteration($send, $index, $count, $value, $parent);
+            $state->cache[$send] = $this->evaluate($send, $state, $iteration);
             $jump = $this->scope($state, $iteration);
-            $batch = $state->cache[$target->id][$target->key] ?? null;
+            $returned = $target ? ($state->cache[$target->id][$target->key] ?? null) : null;
+            unset($state->cache[$send]);
             foreach ($program->scopes[$send] as $member) {
                 unset($state->cache[$member]);
                 if (isset($state->unhandled[$member])) {
@@ -113,21 +120,19 @@ final readonly class Runner
             if ($jump === LoopContinue::class) {
                 continue;
             }
-            if ($batch instanceof ValueList) {
-                if (($state->entries -= count($batch->items)) < 0) {
-                    throw new OutputLimitExceeded($return, 'results');
+            if ($returned !== null) {
+                if (--$state->entries < 0) {
+                    throw new OutputLimitExceeded($send, 'results');
                 }
-                foreach ($batch->items as $item) {
-                    $results[] = $item;
-                }
+                $results[] = $returned;
             }
         }
 
-        return new ValueList($results);
+        return ['results' => new ValueList($results), 'resultCount' => count($results)];
     }
 
     /** @return array<string,string|int|float|bool|object> */
-    private function evaluate(string $id, RunState $state, ?Iteration $iteration, ?ValueList $batch): array
+    private function evaluate(string $id, RunState $state, ?Iteration $iteration): array
     {
         $plan = $state->program->plan;
         $bound = $state->program->values;
@@ -139,22 +144,15 @@ final readonly class Runner
         $schema = $step->operation->schema;
         $defaults = $bound[$id];
         $sources = $step->sources;
-        if (isset($state->program->loops[$id])) {
-            if (! $batch) {
-                if ($observe) {
-                    $observe(new Frame($id, $step, [], [], skipped: true, iteration: $iteration));
-                }
-
-                return [];
-            }
-            $defaults['batch'] = $batch;
-            $sources = [];
+        $inputs = $step->inputs;
+        if ($step->isLoop()) {
+            unset($inputs['return'], $sources['return']);
         }
         $values = [];
         // In dependency order every source has finished. An omitted key is
         // inactive, even when the connected control has a default.
         $active = [];
-        foreach ($step->inputs as $key => $_) {
+        foreach ($inputs as $key => $_) {
             $source = $sources[$key] ?? null;
             if (! $source || isset($cache[$source->id][$source->key])) {
                 $active[] = $key;
@@ -162,13 +160,13 @@ final readonly class Runner
                 unset($defaults[$key]);
             }
         }
-        if ($schema->inputPolicy === InputPolicy::Any ? ! $active : count($active) !== count($step->inputs)) {
+        if ($schema->inputPolicy === InputPolicy::Any ? ! $active : count($active) !== count($inputs)) {
             if ($observe) {
                 $observe(new Frame($id, $step, [], [], skipped: true, iteration: $iteration));
             }
 
             // Fail as soon as the last possible handler is skipped.
-            foreach ($step->sources as $source) {
+            foreach ($sources as $source) {
                 if ($source->key !== 'onError' || ! isset($unhandled[$source->id])) {
                     continue;
                 }
@@ -205,7 +203,7 @@ final readonly class Runner
         if (! $node instanceof $class) {
             throw new InvalidRegistration("Resolver must provide $class");
         }
-        $context = new ExecutionContext($id, $values, array_keys($step->sources), $step->routes, $iteration);
+        $context = new ExecutionContext($id, $values, array_keys($sources), $step->routes, $iteration);
         try {
             $outputs = $node->execute($context);
         } catch (GraphException $error) {
@@ -228,6 +226,9 @@ final readonly class Runner
         }
         $groups = [];
         foreach ($step->outputs as $key => $port) {
+            if ($step->isCompletion($key)) {
+                continue;
+            }
             if ($port instanceof ConditionalOutput) {
                 if ($port->group !== null) {
                     $groups[$port->group] = ($groups[$port->group] ?? 0) + (int) array_key_exists($key, $outputs);

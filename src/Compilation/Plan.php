@@ -6,7 +6,6 @@ namespace Werft\Graph\Compilation;
 
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Graph\Exceptions\MissingInput;
-use Werft\Graph\TypeVariable;
 use Werft\Graph\Validation\Signal;
 
 /** @phpstan-import-type Ports from Compiler */
@@ -30,12 +29,32 @@ final readonly class Plan
      */
     public function __construct(array $steps, array $ports)
     {
-        $ordered = [];
-        foreach ($steps as $id => $_) {
-            self::schedule((string) $id, $steps, $ordered);
-        }
-        foreach ($ordered as $id => $step) {
-            $step->resolve((string) $id, $ordered);
+        $ordered = $completed = [];
+        // The scene is acyclic once each loop's start and completion are separated.
+        // Resolve Send before its body, and Results only after the return source.
+        $visit = static function (string $id, bool $finish) use (&$visit, &$ordered, &$completed, $steps): void {
+            $step = $steps[$id];
+            if (! isset($ordered[$id])) {
+                foreach ($step->sources as $key => $source) {
+                    if ($step->isReturn($key)) {
+                        continue;
+                    }
+                    $visit($source->id, $steps[$source->id]->isCompletion($source->key));
+                }
+                $step->resolve($id, $ordered);
+                $ordered[$id] = $step;
+            }
+            if ($finish && ! isset($completed[$id])) {
+                $source = $step->sources['return'] ?? null;
+                if ($source) {
+                    $visit($source->id, $steps[$source->id]->isCompletion($source->key));
+                }
+                $step->resolveReturn($ordered);
+                $completed[$id] = true;
+            }
+        };
+        foreach ($steps as $id => $step) {
+            $visit((string) $id, $step->isLoop());
         }
         foreach ($ports as $side => $bindings) {
             foreach ($bindings as $name => $slot) {
@@ -75,21 +94,6 @@ final readonly class Plan
         }
         $this->inputs = $inputs;
         $this->outputs = $ports['outputs'] ?? [];
-    }
-
-    /**
-     * @param  array<string,Step>  $steps
-     * @param  array<string,Step>  $ordered
-     */
-    private static function schedule(string $id, array $steps, array &$ordered): void
-    {
-        if (isset($ordered[$id])) {
-            return;
-        }
-        foreach ($steps[$id]->sources as $source) {
-            self::schedule($source->id, $steps, $ordered);
-        }
-        $ordered[$id] = $steps[$id];
     }
 
     /** @return array{inputs:list<array<string,mixed>>,outputs:list<array{name:string,type:string}>} */
@@ -137,7 +141,10 @@ final readonly class Plan
         }
         foreach ($this->steps as $id => $step) {
             foreach ($step->inputs as $key => $input) {
-                if (str_contains($step->type($input->type), TypeVariable::T->value)) {
+                if ($step->isReturn($key)) {
+                    continue;
+                }
+                if (str_contains($step->type($input->type), '$')) {
                     throw new InvalidGraph("Connect a typed source or choose the input type for $id");
                 }
                 if (! isset($step->sources[$key]) && ! isset($values[$id][$key])) {

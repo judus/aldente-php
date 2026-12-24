@@ -31,6 +31,30 @@ final class Step
 
     private ?string $inferred = null;
 
+    private ?string $returned = null;
+
+    public function isLoop(): bool
+    {
+        return $this->operation->class === G\Nodes\ForEachNode::class;
+    }
+
+    public function isReturn(string $key): bool
+    {
+        return $this->isLoop() && $key === 'return';
+    }
+
+    public function isCompletion(string $key): bool
+    {
+        return $this->isLoop() && in_array($key, ['results', 'resultCount'], true);
+    }
+
+    /** @param array<string,Step> $steps */
+    public function resolveReturn(array $steps): void
+    {
+        $source = $this->sources['return'] ?? null;
+        $this->returned = $source ? $steps[$source->id]->type($source->type) : $this->type(G\TypeVariable::T->value);
+    }
+
     /** @param list<object{id:string,label:string,value:string}>|null $rows */
     public function __construct(public readonly Operation $operation, ?array $rows, private readonly ?string $asType)
     {
@@ -63,14 +87,16 @@ final class Step
 
     public function type(string $type): string
     {
-        if ($this->inferred === null) {
-            return $type;
-        }
+        $item = $this->inferred;
+        $returned = $this->returned;
 
-        return match ($type) {
-            G\TypeVariable::T->value => $this->inferred,
-            G\TypeVariable::Collection->value, G\TypeVariable::Sequence->value => "list<{$this->inferred}>",
-            default => $type,
+        return match (G\TypeVariable::tryFrom($type)) {
+            G\TypeVariable::T => $item ?? $type,
+            G\TypeVariable::Collection, G\TypeVariable::Sequence => $item === null ? $type : "list<$item>",
+            G\TypeVariable::Nested => $item === null ? $type : "list<list<$item>>",
+            G\TypeVariable::ReturnValue => $returned ?? $type,
+            G\TypeVariable::Results => $returned === null ? $type : "list<$returned>",
+            null => $type,
         };
     }
 
@@ -83,14 +109,20 @@ final class Step
         $generic = false;
         foreach ($this->inputs as $key => $input) {
             $variable = G\TypeVariable::tryFrom($input->type);
+            if ($variable === G\TypeVariable::ReturnValue) {
+                continue;
+            }
             $generic = $generic || $variable !== null;
             $source = $this->sources[$key] ?? null;
             if (! $source) {
                 continue;
             }
             $signal = $steps[$source->id]->type($source->type);
-            if (str_contains($signal, G\TypeVariable::T->value)) {
+            if (str_contains($signal, '$')) {
                 continue;
+            }
+            if ($variable === G\TypeVariable::Nested) {
+                $signal = Signal::element(Signal::element($signal) ?? '') ?? throw new G\Exceptions\IncompatibleSocket($source->id.'.'.$source->key, $id.'.'.$key, $signal, $input->type);
             }
             if ($variable === G\TypeVariable::Collection || $variable === G\TypeVariable::Sequence) {
                 if ($variable !== G\TypeVariable::Sequence || $signal !== G\JsonDocument::class) {
