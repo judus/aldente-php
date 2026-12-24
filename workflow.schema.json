@@ -50,6 +50,8 @@
                 }
               },
               "onError": { "const": true },
+              "title": {"type":"string","maxLength":80,"pattern":"^[^\\r\\n]*\\S[^\\r\\n]*$"},
+              "tint": {"type":"string","pattern":"^#[0-9a-fA-F]{6}$","maxLength":7},
               "collapsed": { "const": true },
               "position": { "$ref": "#/$defs/point" },
               "size": {

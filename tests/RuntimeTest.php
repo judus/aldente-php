@@ -68,6 +68,8 @@ final class RuntimeTest extends TestCase
     public function test_geometry_is_validated_but_does_not_affect_execution(): void
     {
         $source = $this->block('a', 'text_v1', ['text' => 'layout']);
+        $source->title = 'Alternate title';
+        $source->tint = '#ffaa88';
         $source->collapsed = true;
         $source->size = (object) ['width' => 450, 'height' => 320];
         $wire = $this->wire('a', 'b');
@@ -77,6 +79,14 @@ final class RuntimeTest extends TestCase
         $wire->waypoints = [(object) ['x' => 50]];
         $this->expectException(InvalidGraph::class);
         $this->runner->run($doc);
+    }
+
+    public function test_node_tint_requires_a_hex_color(): void
+    {
+        $node = $this->block('a', 'text_v1');
+        $node->tint = 'red';
+        $this->expectException(InvalidGraph::class);
+        $this->runner->run($this->doc([$node]));
     }
 
     public function test_nested_instances_and_overrides(): void
