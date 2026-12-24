@@ -10,6 +10,7 @@ use Werft\Graph\Nodes\FailWorkflow;
 use Werft\Graph\Nodes\Flatten;
 use Werft\Graph\Nodes\ForEachNode;
 use Werft\Graph\Nodes\IfElse;
+use Werft\Graph\Nodes\Integer;
 use Werft\Graph\Nodes\Join;
 use Werft\Graph\Nodes\JsonDecode;
 use Werft\Graph\Nodes\JsonEncode;
@@ -47,6 +48,7 @@ return [
     'ai_services' => [],
     'nodes' => [
         Text::class,
+        Integer::class,
         JsonDecode::class,
         JsonEncode::class,
         JsonExtract::class,

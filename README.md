@@ -110,6 +110,8 @@ Hosts with an explicit node list can register `ForEachNode`, `Flatten`, `LoopBre
 
 ## Branches and error handling
 
+**Numbers → Integer** supplies a signed integer constant. Set **Value** (default 0) and connect **Result** to Compare, Select or another integer input.
+
 Use **Flow → Select** to choose between two available values. Connect Compare to **Condition**, the replacement to **If true**, and the original value to **If false**. Both inputs must be active and share a compatible type. A disconnected Condition uses the toggle. Hosts with a published node list can register `Werft\Graph\Nodes\Select::class`.
 
 For an existing host moving to 0.9, run `php artisan migrate` to add exception settings and execution traces. If you published the config, add the desired Flow and Errors classes from the package's `config/werft.php` to your node list. Rebuild configuration caches and restart workers.
