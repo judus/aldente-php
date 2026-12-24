@@ -39,7 +39,13 @@
             "@php workbench/artisan migrate --force"
         ],
         "bundle": "@php tools/bundle.php",
-        "studio": "@php tools/studio.php"
+        "studio": "@php tools/studio.php",
+        "check:all": [
+            "@check",
+            "npm --prefix ../aldente-web run check",
+            "@studio",
+            "npm --prefix ../aldente-web run check:php"
+        ]
     },
     "extra": {
         "laravel": {

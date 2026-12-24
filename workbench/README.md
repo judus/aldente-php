@@ -58,7 +58,7 @@ Only trusted code belongs here. Nodes execute with the application's permissions
 
 Start `php artisan aldente:worker` in a second terminal. Start more workers to let other runs advance while one is paused. The Queue arrow opens input overrides, copy count, priority and breakpoint options. Use the node pause icon to inspect the result after execution, or right-click for a stop before execution. Run queue lists live jobs and history across workflows.
 
-The first owner can issue and revoke a bearer key under Workflow interface for each saved workflow. Expose controls, open sockets and outputs there, then save. For example, a public input named `message` is sent as `{"inputs":{"message":"Hello"}}` to the copied endpoint. See graph-laravel/README.md for routes, retention and worker settings.
+The first owner can issue and revoke a bearer key under Workflow interface for each saved workflow. Expose controls, open sockets and outputs there, then save. For example, a public input named `message` is sent as `{"inputs":{"message":"Hello"}}` to the copied endpoint. See the [package guide](../README.md) for routes, retention and worker settings.
 
 ## Branches and errors
 
