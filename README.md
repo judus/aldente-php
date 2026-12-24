@@ -154,6 +154,8 @@ An omitted output makes its cables inactive. Values such as false, zero and empt
 - `InputPolicy::Any` runs when at least one input is active. Read `$context->values()` for the active values in declared order and any local controls. `isConnected()` describes wiring even when a source is inactive.
 - `Routing::Inputs` adds generic inputs, `Routing::Cases` adds generic conditional outputs in group `case`, and `Routing::Map` supplies lookup entries. Read the ordered rows via `$context->routes()`. Rows have stable `id`, `label` and `value` fields.
 
+`Nodes\Select` (`select_v1`) chooses between two active values of a common type. The boolean `condition` toggle defaults to true and accepts a cable. The `result` output carries `ifTrue` or `ifFalse` unchanged. Both upstream paths run. An inactive input skips Select. To run only one downstream path, route the value with If / Else and join the active path with Merge.
+
 The runner visits all steps in dependency order. A branch controls its downstream path. Independent sources and side effects upstream of a branch still execute. Unselected public outputs are absent from the result list.
 
 ## Typed collections and For Each

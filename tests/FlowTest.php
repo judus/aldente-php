@@ -167,6 +167,51 @@ final class FlowTest extends TestCase
         self::assertSame('Hello Werft', $outputs1[0]['value'] ?? null);
     }
 
+    public function test_select_preserves_empty_values_and_a_wired_condition_overrides_the_toggle(): void
+    {
+        $runner = $this->runner([Nodes\Text::class, Nodes\Compare::class, Nodes\Select::class]);
+        $select = $this->block('select', 'select_v1', ['condition' => false]);
+        $doc = $this->doc([
+            $this->block('original', 'text_v1', ['text' => 'Sea']),
+            $this->block('replacement', 'text_v1', ['text' => '']),
+            $select,
+        ], [
+            $this->wire('original', 'select', 'ifFalse'),
+            $this->wire('replacement', 'select', 'ifTrue'),
+        ], outputs: [$this->binding('value', 'select', 'result')]);
+        self::assertSame(['Sea'], array_column($runner->run($doc), 'value'));
+        $doc->root->nodes[] = $this->block('match', 'compare_v1');
+        $doc->root->cables[] = $this->wire('original', 'match', 'left');
+        $doc->root->cables[] = $this->wire('original', 'match', 'right');
+        $doc->root->cables[] = $this->wire('match', 'select', 'condition');
+        self::assertSame([''], array_column($runner->run($doc), 'value'));
+    }
+
+    public function test_select_requires_both_values_to_be_active(): void
+    {
+        $doc = $this->doc([$this->block('branch', 'choice_v1'), $this->block('select', 'select_v1')], [
+            $this->wire('branch', 'select', 'ifTrue', 'a'),
+            $this->wire('branch', 'select', 'ifFalse', 'b'),
+        ], outputs: [$this->binding('value', 'select', 'result')]);
+        self::assertSame([], $this->runner([Choice::class, Nodes\Select::class])->run($doc));
+    }
+
+    public function test_select_rejects_incompatible_alternatives_before_execution(): void
+    {
+        $doc = $this->doc([
+            $this->block('text', 'text_v1'),
+            $this->block('length', 'length_v1'),
+            $this->block('select', 'select_v1'),
+        ], [
+            $this->wire('text', 'length', 'text'),
+            $this->wire('text', 'select', 'ifTrue'),
+            $this->wire('length', 'select', 'ifFalse'),
+        ]);
+        $this->expectException(G\Exceptions\InvalidGraph::class);
+        $this->expectExceptionMessage('No common input type');
+        $this->runner([Nodes\Text::class, Nodes\Length::class, Nodes\Select::class])->run($doc);
+    }
+
     public function test_merge_rejects_multiple_values_and_coalesce_uses_port_order(): void
     {
         $runner = $this->runner([Nodes\Text::class, Nodes\Merge::class, Nodes\Coalesce::class, Nodes\Collect::class]);
