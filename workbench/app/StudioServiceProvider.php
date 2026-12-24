@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Werft\Studio;
+namespace Maduser\Aldente\Studio;
 
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
-use Werft\Laravel\Mcp\Ability;
-use Werft\Laravel\Nodes\AiRequest;
-use Werft\Laravel\Nodes\DatabaseQuery;
-use Werft\Studio\Console\McpKey;
-use Werft\Studio\Http\LocalAccess;
+use Maduser\Aldente\Laravel\Mcp\Ability;
+use Maduser\Aldente\Laravel\Nodes\AiRequest;
+use Maduser\Aldente\Laravel\Nodes\DatabaseQuery;
+use Maduser\Aldente\Studio\Console\McpKey;
+use Maduser\Aldente\Studio\Http\LocalAccess;
 
 final class StudioServiceProvider extends ServiceProvider
 {
@@ -23,7 +23,7 @@ final class StudioServiceProvider extends ServiceProvider
         config([
             'sanctum.routes' => false,
             'sanctum.guard' => [],
-            'werft.mcp_middleware' => ['auth:sanctum', 'throttle:120,1'],
+            'aldente.mcp_middleware' => ['auth:sanctum', 'throttle:120,1'],
         ]);
     }
 
@@ -41,15 +41,15 @@ final class StudioServiceProvider extends ServiceProvider
         }
         if (! App::configurationIsCached()) {
             config([
-                'werft.source_directory' => config('studio.nodes'),
-                'werft.databases' => config('studio.databases'),
-                'werft.ai_services' => config('studio.ai_services'),
+                'aldente.source_directory' => config('studio.nodes'),
+                'aldente.databases' => config('studio.databases'),
+                'aldente.ai_services' => config('studio.ai_services'),
             ]);
-            Config::push('werft.nodes', DatabaseQuery::class);
-            Config::push('werft.nodes', AiRequest::class);
+            Config::push('aldente.nodes', DatabaseQuery::class);
+            Config::push('aldente.nodes', AiRequest::class);
         }
-        Gate::define('werft.issueKey', fn (User $user): bool => $user->getAuthIdentifier() === 1);
-        Gate::define('werft.editSource', fn (User $user): bool => PHP_SAPI === 'cli-server' && $user->getAuthIdentifier() === 1 && LocalAccess::allows(request())
+        Gate::define('aldente.issueKey', fn (User $user): bool => $user->getAuthIdentifier() === 1);
+        Gate::define('aldente.editSource', fn (User $user): bool => PHP_SAPI === 'cli-server' && $user->getAuthIdentifier() === 1 && LocalAccess::allows(request())
         );
     }
 }

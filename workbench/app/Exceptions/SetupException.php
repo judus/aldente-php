@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-namespace Werft\Studio\Exceptions;
+namespace Maduser\Aldente\Studio\Exceptions;
 
 final class SetupException extends \RuntimeException {}

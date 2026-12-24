@@ -22,15 +22,15 @@
   },
   "validate_node_source": {
     "name": "GreetingCard",
-    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Werft\\Nodes;\n\nuse Werft\\Graph\\ExecutionContextInterface;\nuse Werft\\Graph\\NodeInterface;\nuse Werft\\Graph\\NodeSchema;\nuse Werft\\Graph\\Output;\nuse Werft\\Graph\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Hello '.$context->getString('text')];\n    }\n}\n"
+    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Maduser\\Aldente\\Nodes;\n\nuse Maduser\\Aldente\\Graph\\ExecutionContextInterface;\nuse Maduser\\Aldente\\Graph\\NodeInterface;\nuse Maduser\\Aldente\\Graph\\NodeSchema;\nuse Maduser\\Aldente\\Graph\\Output;\nuse Maduser\\Aldente\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello AlDente', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Hello '.$context->getString('text')];\n    }\n}\n"
   },
   "create_node": {
     "name": "GreetingCard",
-    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Werft\\Nodes;\n\nuse Werft\\Graph\\ExecutionContextInterface;\nuse Werft\\Graph\\NodeInterface;\nuse Werft\\Graph\\NodeSchema;\nuse Werft\\Graph\\Output;\nuse Werft\\Graph\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Hello '.$context->getString('text')];\n    }\n}\n"
+    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Maduser\\Aldente\\Nodes;\n\nuse Maduser\\Aldente\\Graph\\ExecutionContextInterface;\nuse Maduser\\Aldente\\Graph\\NodeInterface;\nuse Maduser\\Aldente\\Graph\\NodeSchema;\nuse Maduser\\Aldente\\Graph\\Output;\nuse Maduser\\Aldente\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello AlDente', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Hello '.$context->getString('text')];\n    }\n}\n"
   },
   "update_node": {
     "name": "GreetingCard",
-    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Werft\\Nodes;\n\nuse Werft\\Graph\\ExecutionContextInterface;\nuse Werft\\Graph\\NodeInterface;\nuse Werft\\Graph\\NodeSchema;\nuse Werft\\Graph\\Output;\nuse Werft\\Graph\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Welcome '.$context->getString('text')];\n    }\n}\n",
+    "source": "<?php\n\ndeclare(strict_types=1);\n\nnamespace Maduser\\Aldente\\Nodes;\n\nuse Maduser\\Aldente\\Graph\\ExecutionContextInterface;\nuse Maduser\\Aldente\\Graph\\NodeInterface;\nuse Maduser\\Aldente\\Graph\\NodeSchema;\nuse Maduser\\Aldente\\Graph\\Output;\nuse Maduser\\Aldente\\UI\\TextInput;\n\nfinal class GreetingCard implements NodeInterface\n{\n    public static function getSchema(): NodeSchema\n    {\n        return NodeSchema::create(\n            id: 'greeting_card',\n            controls: [new TextInput('text', default: 'Hello AlDente', connectable: true)],\n            outputs: [new Output('result', 'string')],\n        );\n    }\n\n    public function execute(ExecutionContextInterface $context): array\n    {\n        return ['result' => 'Welcome '.$context->getString('text')];\n    }\n}\n",
     "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   },
   "delete_node": {
@@ -40,7 +40,7 @@
   "test_node": {
     "type": "greeting_card_v1",
     "inputs": {
-      "text": "Werft"
+      "text": "AlDente"
     }
   },
   "list_workflows": {},

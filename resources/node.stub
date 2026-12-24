@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace {{ namespace }};
 
-use Werft\Graph\ExecutionContextInterface;
-use Werft\Graph\NodeInterface;
-use Werft\Graph\NodeSchema;
-use Werft\Graph\Output;
-use Werft\Graph\UI\TextInput;
+use Maduser\Aldente\Graph\ExecutionContextInterface;
+use Maduser\Aldente\Graph\NodeInterface;
+use Maduser\Aldente\Graph\NodeSchema;
+use Maduser\Aldente\Graph\Output;
+use Maduser\Aldente\UI\TextInput;
 
 final class {{ class }} implements NodeInterface
 {
@@ -16,7 +16,7 @@ final class {{ class }} implements NodeInterface
     {
         return NodeSchema::create(
             id: '{{ id }}',
-            controls: [new TextInput('text', default: 'Hello Werft', connectable: true)],
+            controls: [new TextInput('text', default: 'Hello AlDente', connectable: true)],
             outputs: [new Output('result', 'string')],
         );
     }

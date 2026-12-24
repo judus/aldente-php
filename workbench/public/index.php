@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
-use Werft\Studio\Exceptions\SetupException;
+use Maduser\Aldente\Studio\Exceptions\SetupException;
 
 define('LARAVEL_START', microtime(true));
 require __DIR__.'/../vendor/autoload.php';

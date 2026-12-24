@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Werft\Studio\Console;
+namespace Maduser\Aldente\Studio\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Werft\Laravel\Mcp\Ability;
-use Werft\Studio\User;
+use Maduser\Aldente\Laravel\Mcp\Ability;
+use Maduser\Aldente\Studio\User;
 
 final class McpKey extends Command
 {
-    protected $signature = 'werft:mcp-key {name : Unique local agent name}
+    protected $signature = 'aldente:mcp-key {name : Unique local agent name}
         {--write : Save workflows and publish compositions}
         {--run : Submit jobs and control runs}
         {--source : Deploy trusted PHP code on this machine}
@@ -35,7 +35,7 @@ final class McpKey extends Command
 
             return self::FAILURE;
         }
-        $label = 'werft-mcp:'.$name;
+        $label = 'aldente-mcp:'.$name;
         $directory = storage_path('mcp');
         $path = $directory.'/'.$name.'.token';
         $existing = $owner->tokens()->where('name', $label);

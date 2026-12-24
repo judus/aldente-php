@@ -11,4 +11,6 @@
 
 /dist/
 
-/nodes/.werft.lock
+/nodes/.aldente.lock
+/nodes/
+/.import-*/

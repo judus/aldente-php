@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Studio\Http\Controllers;
+namespace Maduser\Aldente\Studio\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -12,8 +12,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
-use Werft\Studio\Http\LocalAccess;
-use Werft\Studio\User;
+use Maduser\Aldente\Studio\Http\LocalAccess;
+use Maduser\Aldente\Studio\User;
 
 final class AccountController
 {
@@ -22,7 +22,7 @@ final class AccountController
         if (User::query()->exists()) {
             return false;
         }
-        abort_unless(LocalAccess::allows($request), 403, 'Initialize Werft on loopback first.');
+        abort_unless(LocalAccess::allows($request), 403, 'Initialize AlDente on loopback first.');
 
         return true;
     }
@@ -57,7 +57,7 @@ final class AccountController
         }
         $request->session()->regenerate();
 
-        return redirect()->route('werft.studio');
+        return redirect()->route('aldente.studio');
     }
 
     public function logout(Request $request): RedirectResponse

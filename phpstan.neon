@@ -3,6 +3,7 @@ parameters:
     paths:
         - src
         - tests
+        - tools
         - resources/inspect.php
         - config
         - database/migrations

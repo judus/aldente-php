@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Studio;
+namespace Maduser\Aldente\Studio;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\Contracts\HasAbilities;

@@ -1,6 +1,6 @@
 # PHP authoring
 
-Start from get_node_template. See tools.create_node for a complete file. Use UTF-8, at most 64 KiB, declare(strict_types=1), namespace Werft\Nodes and one final class implementing Werft\Graph\NodeInterface. Use imports, methods and promoted constructor dependencies. Keep top-level code, properties and other declarations out of the file.
+Start from get_node_template. See tools.create_node for a complete file. Use UTF-8, at most 64 KiB, declare(strict_types=1), namespace Maduser\Aldente\Nodes and one final class implementing Maduser\Aldente\Graph\NodeInterface. Use imports, methods and promoted constructor dependencies. Keep top-level code, properties and other declarations out of the file.
 
 Declare public static function getSchema(): NodeSchema. Return NodeSchema::create with a lowercase snake_case id, optional name, category, version and ordered lists of inputs, controls and outputs. Omit the version suffix in id. Version 1 yields <id>_v1. Keep the schema deterministic, independent of Laravel boot and free of side effects.
 

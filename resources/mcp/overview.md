@@ -1,4 +1,4 @@
-# Werft Studio
+# AlDente Studio
 
 1. Call discover with an optional filter such as "node". It lists permitted tools and reference topics.
 2. Call get_documentation with {"topic":"tools.describe_node"} for a tool schema and an example. For broader guidance, request studio, backend, workflows.editing, nodes.lifecycle or runs.debugging.

@@ -1,6 +1,6 @@
 {
-    "name": "werft/studio",
-    "description": "Werft Studio",
+    "name": "maduser/aldente-workbench",
+    "description": "AlDente Studio",
     "type": "project",
     "license": "proprietary",
     "require": {
@@ -8,7 +8,7 @@
         "ext-sqlite3": "*",
         "laravel/framework": "^13.0",
         "laravel/sanctum": "^4.5",
-        "werft/graph-laravel": "^0.10"
+        "maduser/aldente": "^0.1"
     },
     "require-dev": {
         "laravel/pint": "^1.24",
@@ -16,27 +16,16 @@
     },
     "autoload": {
         "psr-4": {
-            "Werft\\Studio\\": "app/"
+            "Maduser\\Aldente\\Studio\\": "app/"
         }
     },
     "repositories": [
         {
             "type": "path",
-            "url": "../graph-php",
+            "url": "..",
             "options": {
                 "versions": {
-                    "werft/graph-php": "0.9.0"
-                },
-                "symlink": true,
-                "reference": "config"
-            }
-        },
-        {
-            "type": "path",
-            "url": "../graph-laravel",
-            "options": {
-                "versions": {
-                    "werft/graph-laravel": "0.10.0"
+                    "maduser/aldente": "0.1.0"
                 },
                 "symlink": true,
                 "reference": "config"
@@ -47,28 +36,11 @@
         "check": [
             "@composer validate --strict",
             "pint --test",
-            "phpstan analyse --no-progress",
-            "@composer --working-dir=../graph-php check",
-            "@composer --working-dir=../graph-laravel check",
-            "npm --prefix ../demo run check",
-            "npm --prefix ../demo run check:laravel"
+            "phpstan analyse --no-progress"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
-        ],
-        "setup": [
-            "@composer install",
-            "@composer --working-dir=../graph-php install",
-            "@composer --working-dir=../graph-laravel install",
-            "npm --prefix ../demo run setup",
-            "npm --prefix ../demo run build:laravel",
-            "@php tools/setup.php",
-            "@php artisan migrate --force"
-        ],
-        "bundle": [
-            "npm --prefix ../demo run build:laravel",
-            "@php tools/bundle.php"
         ]
     },
     "config": {

@@ -1,6 +1,6 @@
 # Reusable UI
 
-Import Werft\Graph\UI. Pass elements to NodeSchema::create in the controls list.
+Import Maduser\Aldente\UI. Pass elements to NodeSchema::create in the controls list.
 
     new UI\Group('Style', [
         new UI\Row([

@@ -1,6 +1,6 @@
 # Correcting errors
 
-Check result.isError. For Werft failures read structuredContent.error.code, message, correction, topic and retry. Fetch get_documentation for the exact topic. The text response carries the same guidance. The context object can include node and field names, both cable endpoints with expected and actual types, a source line or a log reference.
+Check result.isError. For AlDente failures read structuredContent.error.code, message, correction, topic and retry. Fetch get_documentation for the exact topic. The text response carries the same guidance. The context object can include node and field names, both cable endpoints with expected and actual types, a source line or a log reference.
 
 - correct_input means fix the indicated field and validate again.
 - refresh_state means re-read state, reconcile changes and retry only if still appropriate.

@@ -3,28 +3,28 @@
 declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
-use Werft\Laravel\Exceptions\StudioConfigurationException;
-use Werft\Laravel\Http\Controllers\ResultController;
-use Werft\Laravel\Http\Controllers\RunController;
-use Werft\Laravel\Http\Controllers\SourceController;
-use Werft\Laravel\Http\Controllers\StudioController;
-use Werft\Laravel\Http\Controllers\WorkflowController;
-use Werft\Laravel\Http\Controllers\WorkspaceController;
-use Werft\Laravel\Http\Middleware\Principal;
-use Werft\Laravel\Http\Middleware\WorkflowKey;
-use Werft\Laravel\Mcp\Ability;
-use Werft\Laravel\Mcp\WerftServer;
+use Maduser\Aldente\Laravel\Exceptions\StudioConfigurationException;
+use Maduser\Aldente\Laravel\Http\Controllers\ResultController;
+use Maduser\Aldente\Laravel\Http\Controllers\RunController;
+use Maduser\Aldente\Laravel\Http\Controllers\SourceController;
+use Maduser\Aldente\Laravel\Http\Controllers\StudioController;
+use Maduser\Aldente\Laravel\Http\Controllers\WorkflowController;
+use Maduser\Aldente\Laravel\Http\Controllers\WorkspaceController;
+use Maduser\Aldente\Laravel\Http\Middleware\Principal;
+use Maduser\Aldente\Laravel\Http\Middleware\WorkflowKey;
+use Maduser\Aldente\Laravel\Mcp\Ability;
+use Maduser\Aldente\Laravel\Mcp\AldenteServer;
 
-$prefix = config('werft.prefix');
-$middleware = config('werft.middleware');
+$prefix = config('aldente.prefix');
+$middleware = config('aldente.middleware');
 if (! is_string($prefix) || trim($prefix, ' /') === '') {
-    throw new StudioConfigurationException('werft.prefix must be a non-empty route prefix');
+    throw new StudioConfigurationException('aldente.prefix must be a non-empty route prefix');
 }
 if (! is_array($middleware) || ! array_is_list($middleware) || array_filter($middleware, 'is_string') !== $middleware) {
-    throw new StudioConfigurationException('werft.middleware must be a list of middleware names');
+    throw new StudioConfigurationException('aldente.middleware must be a list of middleware names');
 }
 
-Route::prefix($prefix)->name('werft.')->group(function () use ($middleware) {
+Route::prefix($prefix)->name('aldente.')->group(function () use ($middleware) {
     Route::get('assets/{file}', [StudioController::class, 'asset'])->where('file', '[A-Za-z0-9_-]+\.(js|css)')->name('asset');
     Route::middleware(['web', ...$middleware, Principal::class])->group(function () {
         Route::get('/', [StudioController::class, 'index'])->name('studio');
@@ -54,11 +54,11 @@ Route::prefix($prefix)->name('werft.')->group(function () use ($middleware) {
     });
 });
 
-$mcp = config('werft.mcp_middleware');
+$mcp = config('aldente.mcp_middleware');
 if (! is_array($mcp) || ! array_is_list($mcp) || array_filter($mcp, 'is_string') !== $mcp) {
     throw new StudioConfigurationException('Invalid MCP middleware list.');
 }
 if ($mcp !== []) {
-    Mcp::web($prefix.'/mcp', WerftServer::class)
-        ->middleware([...$mcp, Principal::class, 'can:'.Ability::Read->value])->name('werft.mcp');
+    Mcp::web($prefix.'/mcp', AldenteServer::class)
+        ->middleware([...$mcp, Principal::class, 'can:'.Ability::Read->value])->name('aldente.mcp');
 }

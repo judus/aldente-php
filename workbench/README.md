@@ -1,6 +1,6 @@
-# Werft Studio
+# AlDente Studio
 
-Standalone is a Laravel 13 application that loads the same werft/graph-laravel package you can add to an existing application. It supplies first-owner setup, sign-in, an account page and SQLite storage. It uses no additional execution service.
+This Laravel 13 workbench consumes maduser/aldente and supplies first-owner setup, sign-in, Sanctum and SQLite storage.
 
 ## Source map
 
@@ -8,53 +8,55 @@ Standalone is a Laravel 13 application that loads the same werft/graph-laravel p
 
 ## Run from source
 
-Keep graph-php, graph-laravel, standalone, library, graph-model, backend and demo in sibling directories. The build uses PHP 8.3+, Composer, mbstring, PDO SQLite, ext-sqlite3, Node 24 and npm. Chrome is used in the browser checks.
+Start at the aldente-php root with the connected frontend build available. For an existing Werft installation, follow [the migration guide](../tools/migrations/README.md) before running setup.
 
 ```sh
 composer setup
+composer studio
+cd workbench
 php artisan serve --host=127.0.0.1 --port=8020
 ```
 
-Open http://127.0.0.1:8020/ locally to create the first account. The account page links to Studio and provides sign-out. Studio is mounted at /werft. First account setup is loopback-only. Finish it on the machine before exposing the installation. Use a properly configured HTTPS web server with public/ as the document root for remote deployments. The Artisan development server is intended for local use.
+Open http://127.0.0.1:8020/ locally to create the first account. The account page links to Studio and provides sign-out. Studio is mounted at /aldente. First account setup is loopback-only. Finish it on the machine before exposing the installation. Use a properly configured HTTPS web server with public/ as the document root for remote deployments. The Artisan development server is intended for local use.
 
-Setup installs locked dependencies, builds the browser package and initializes the app. Existing .env and SQLite files are preserved. Review database settings before repeating setup on an existing deployment. Keep .env private and back up database/database.sqlite with a SQLite-aware backup tool.
+Setup installs locked dependencies and initializes the app. Studio assets are installed by the separate `composer studio` step.
 
 ## Use Studio
 
 Open the node library or press Ctrl / Cmd K. Add Text and release its output cable on empty space to find compatible nodes. Connect Output text or expose an output in Workflow interface to publish results. Click Queue to run a snapshot. The inspector edits fields. Workflows, drafts and composition versions belong to the signed-in account. The browser poster demo remains independent.
 
-Use `php artisan vendor:publish --tag=werft-config` and `php artisan make:werft-node MyOperation` to extend the registry in this host. See the package README for the authoring contract. Register classes in config/werft.php, rebuild any configuration cache and reload Studio.
+Use `php artisan vendor:publish --tag=aldente-config` and `php artisan aldente:make-node MyOperation` to extend the registry in this host. See the package README for the authoring contract. Register classes in config/aldente.php, rebuild any configuration cache and reload Studio.
 
 ## Query data and request AI text
 
 Studio reads named connections from `config/studio.php`. Each workflow selects an alias in a dropdown. Only the label and alias are published in the node catalog. Use a stable alias when rotating credentials. Changes apply after rebuilding any Laravel configuration cache and reloading Studio.
 
-- **Database Query** uses a separate persistent Scratch database in `storage/werft-query.sqlite`, created on first use. It allows writes. Keep Studio's account database private. Add a named profile with a label and an absolute path to an existing SQLite file for read-only access. Grant write access explicitly with `'writable' => true`.
-- **AI Request** uses OpenAI. Set `OPENAI_API_KEY` in the server environment or private `.env` and optionally change `WERFT_OPENAI_MODEL` from `gpt-4.1-mini`. Add profiles for other OpenAI models or keys under `ai_services`. The default service requires a key only when executed. Requests send the prompt and instructions to OpenAI and may incur charges.
+- **Database Query** uses a separate persistent Scratch database in `storage/aldente-query.sqlite`, created on first use. It allows writes. Keep Studio's account database private. Add a named profile with a label and an absolute path to an existing SQLite file for read-only access. Grant write access explicitly with `'writable' => true`.
+- **AI Request** uses OpenAI. Set `OPENAI_API_KEY` in the server environment or private `.env` and optionally change `ALDENTE_OPENAI_MODEL` from `gpt-4.1-mini`. Add profiles for other OpenAI models or keys under `ai_services`. The default service requires a key only when executed. Requests send the prompt and instructions to OpenAI and may incur charges.
 
 Only grant run access to people trusted with the configured data, writes and AI spending. Scratch is shared across this installation. Keep credentials out of controls, SQL and outputs. Workflows, snapshots, debugging and results can include those values.
 
-Try **Database Query → JSON Extract → Output text**. Leave the default SQL, wire `rows` to `document`, set the pointer to `/0/name` and wire `text` to Output text. Queue it to see `Werft`. To summarize selected rows, connect `rows` to **JSON Encode** and connect `json` to the AI **Prompt**. Set **Instructions** to `Summarize these rows in one sentence`. Review what will leave the server before queueing.
+Try **Database Query → JSON Extract → Output text**. Leave the default SQL, wire `rows` to `document`, set the pointer to `/0/name` and wire `text` to Output text. Queue it to see `AlDente`. To summarize selected rows, connect `rows` to **JSON Encode** and connect `json` to the AI **Prompt**. Set **Instructions** to `Summarize these rows in one sentence`. Review what will leave the server before queueing.
 
 ## Verify and package
 
-`composer check` runs formatting, static analysis, PHP runtime and Laravel package tests, graph editor and demo checks, and the standalone browser integration test. The host formatter excludes `nodes/`, the writable directory for installation-specific PHP nodes. Check those files separately with their own project rules. The browser test uses an isolated SQLite database and a generated account on port 8021. It also tests cached config and routes. Keep ports 3411, 3412 and 8011 free for the existing editor and demo checks.
+Run `composer check` at the PHP root. The formatter excludes local nodes.
 
-`composer bundle` creates both Composer archives in dist/ for private installation into another Laravel 13 application. It requires PHP ZipArchive. Run it in a clean checkout. No packages are uploaded. See graph-laravel/README.md for installation and API details.
+See the [package guide](../README.md) for installation in other hosts.
 
 ## PHP node editor
 
 For the first account using the local Artisan development server, open **Node library → New PHP node** or press Ctrl / Cmd K and choose **New PHP node**. Name the class, choose Text value, Text transform or Controls and open CodeMirror. Use **Save source** (Ctrl / Cmd S) and **Add to workflow**. Edit the file again using its library code button or right-click the node and choose **Edit PHP source**. The package's stock nodes and registered application classes are outside the editable directory.
 
-The Controls starter shows a connectable text field, a reusable group with a dropdown, a slider and a knob, and two typed outputs. Declare ports and controls in `getSchema(): NodeSchema`. Read their values through the typed getters on `$context` and return a plain array keyed by output name from `execute(ExecutionContextInterface $context): array`. The graph-php README explains object sockets, execution context and previews. Schema inspection runs PHP during save and catalog discovery. Keep it side-effect free.
+The Controls starter shows a connectable text field, a reusable group with a dropdown, a slider and a knob, and two typed outputs. Declare ports and controls in `getSchema(): NodeSchema`. Read their values through the typed getters on `$context` and return a plain array keyed by output name from `execute(ExecutionContextInterface $context): array`. The graph guide explains object sockets, execution context and previews. Schema inspection runs PHP during save and catalog discovery. Keep it side-effect free.
 
-Files are stored under `standalone/nodes/`. Set WERFT_NODE_DIRECTORY to an absolute private directory to change it. A saved node is available across this installation. Source changes are independent of workflow undo and affect every run using that type ID. The editor checks for external changes before saving. Reload Studio to pick up changes made in an IDE.
+Files are stored under `workbench/nodes/`. Set ALDENTE_NODE_DIRECTORY to an absolute private directory to change it. A saved node is available across this installation. Source changes are independent of workflow undo and affect every run using that type ID. The editor checks for external changes before saving. Reload Studio to pick up changes made in an IDE.
 
 Only trusted code belongs here. Nodes execute with the application's permissions. First-owner source editing is enabled on the loopback PHP development server only. Do not expose that server through a reverse proxy.
 
 ## Queue and remote callers
 
-Start `php artisan werft:work` in a second terminal. Start more workers to let other runs advance while one is paused. The Queue arrow opens input overrides, copy count, priority and breakpoint options. Use the node pause icon to inspect the result after execution, or right-click for a stop before execution. Run queue lists live jobs and history across workflows.
+Start `php artisan aldente:worker` in a second terminal. Start more workers to let other runs advance while one is paused. The Queue arrow opens input overrides, copy count, priority and breakpoint options. Use the node pause icon to inspect the result after execution, or right-click for a stop before execution. Run queue lists live jobs and history across workflows.
 
 The first owner can issue and revoke a bearer key under Workflow interface for each saved workflow. Expose controls, open sockets and outputs there, then save. For example, a public input named `message` is sent as `{"inputs":{"message":"Hello"}}` to the copied endpoint. See graph-laravel/README.md for routes, retention and worker settings.
 
@@ -76,9 +78,9 @@ Workflow recovery defaults to **Off**. Choose **JSON sidecar** or, for PNG, **Em
 
 ## Local MCP access
 
-The Studio host enables Streamable HTTP at http://127.0.0.1:8020/werft/mcp. Only loopback requests with an owner-issued Laravel Sanctum bearer token are accepted. Browser sessions and workflow REST keys are separate. For an existing installation install the Composer dependencies and run the pending migrations first.
+The Studio host enables Streamable HTTP at http://127.0.0.1:8020/aldente/mcp. Only loopback requests with an owner-issued Laravel Sanctum bearer token are accepted. Browser sessions and workflow REST keys are separate. For an existing installation install the Composer dependencies and run the pending migrations first.
 
-Issue a separate key per client after creating the Studio owner. For example, `php artisan werft:mcp-key local-agent --write --run` creates `storage/mcp/local-agent.token` with mode 0600. The file contains the bearer token. Keep it private. The database stores the token digest and grants. To invalidate the key and remove its local file run `php artisan werft:mcp-key local-agent --revoke`. Keys remain valid until revoked. Reissue after revoking to change access.
+Issue a separate key per client after creating the Studio owner. For example, `php artisan aldente:mcp-key local-agent --write --run` creates `storage/mcp/local-agent.token` with mode 0600. The file contains the bearer token. Keep it private. The database stores the token digest and grants. To invalidate the key and remove its local file run `php artisan aldente:mcp-key local-agent --revoke`. Keys remain valid until revoked. Reissue after revoking to change access.
 
 | Flag | Grants |
 | --- | --- |
@@ -94,14 +96,14 @@ The host filters tools by the key's permissions at request time. Call `discover`
 
 ### ChatGPT desktop and Codex
 
-In **Settings → MCP servers → Add server**, name the server `werft`, select **Streamable HTTP** and enter `http://127.0.0.1:8020/werft/mcp`. If you use a static header, set `Authorization` to `Bearer <token>` using the contents of the private file. This copies the secret into client configuration. A bearer token environment variable field expects the variable name only.
+In **Settings → MCP servers → Add server**, name the server `aldente`, select **Streamable HTTP** and enter `http://127.0.0.1:8020/aldente/mcp`. If you use a static header, set `Authorization` to `Bearer <token>` using the contents of the private file. This copies the secret into client configuration. A bearer token environment variable field expects the variable name only.
 
 To keep the key in its private file, you can instead add the following to `~/.codex/config.toml`. Substitute the absolute path printed by the key command. This example uses `jq` on Linux and the `local-agent` key issued above.
 
 ```toml
-[mcp_servers.werft]
-url = "http://127.0.0.1:8020/werft/mcp"
-http_headers_helper = "/usr/bin/jq -Rse '{Authorization: (\"Bearer \" + .)}' /absolute/path/to/standalone/storage/mcp/local-agent.token"
+[mcp_servers.aldente]
+url = "http://127.0.0.1:8020/aldente/mcp"
+http_headers_helper = "/usr/bin/jq -Rse '{Authorization: (\"Bearer \" + .)}' /absolute/path/to/workbench/storage/mcp/local-agent.token"
 ```
 
 Use one configuration method per server. Save, select **Restart** in MCP settings and check `/mcp` in the composer. The example key allows workflow editing and execution. A full-access key exposes all 27 tools when source editing is available. See [OpenAI's MCP guide](https://developers.openai.com/codex/mcp/) for the shared desktop and CLI settings.

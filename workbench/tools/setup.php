@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-use Werft\Studio\Exceptions\SetupException;
+use Maduser\Aldente\Studio\Exceptions\SetupException;
 
 // Create local state once. Never rotate a key on an existing installation.
 $root = dirname(__DIR__);

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "97ae058c56f6cf178ae3b3589db4cdae",
+    "content-hash": "7263bcffe4aeb33376c21644b250e022",
     "packages": [
         {
             "name": "brick/math",
@@ -1064,16 +1064,16 @@
         },
         {
             "name": "laravel/framework",
-            "version": "v13.48.0",
+            "version": "v13.49.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/framework.git",
-                "reference": "f0d2a18ff7f856fc4b7a3a902af1829aa1b5c29f"
+                "reference": "c784622ee7ca60c909fe97bd02acbd26bc1df6ac"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/framework/zipball/f0d2a18ff7f856fc4b7a3a902af1829aa1b5c29f",
-                "reference": "f0d2a18ff7f856fc4b7a3a902af1829aa1b5c29f",
+                "url": "https://api.github.com/repos/laravel/framework/zipball/c784622ee7ca60c909fe97bd02acbd26bc1df6ac",
+                "reference": "c784622ee7ca60c909fe97bd02acbd26bc1df6ac",
                 "shasum": ""
             },
             "require": {
@@ -1293,7 +1293,7 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-12-16T15:02:24+00:00"
+            "time": "2026-12-22T15:23:42+00:00"
         },
         {
             "name": "laravel/mcp",
@@ -1557,16 +1557,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.11.1",
+            "version": "2.11.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d"
+                "reference": "8d54a11cf9b4eb10e4a528937bc55a184a17ae2f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/8e4f42619bc20a38add5d6b901420d5fea19b98d",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/8d54a11cf9b4eb10e4a528937bc55a184a17ae2f",
+                "reference": "8d54a11cf9b4eb10e4a528937bc55a184a17ae2f",
                 "shasum": ""
             },
             "require": {
@@ -1656,7 +1656,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-22T01:44:06+00:00"
+            "time": "2026-12-24T13:22:45+00:00"
         },
         {
             "name": "league/config",
@@ -2110,6 +2110,69 @@
                 }
             ],
             "time": "2026-11-28T14:18:10+00:00"
+        },
+        {
+            "name": "maduser/aldente",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "..",
+                "reference": "85281a4849b4914d798dffc81363717eeaba98e5"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "laravel/mcp": "^1.4",
+                "nikic/php-parser": "^5.6",
+                "opis/json-schema": "^2.6",
+                "php": "^8.3"
+            },
+            "require-dev": {
+                "laravel/pint": "^1.24",
+                "mockery/mockery": "^1.6",
+                "orchestra/testbench-core": "^11.0",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^12.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Maduser\\Aldente\\Laravel\\AldenteServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Maduser\\Aldente\\": "src/"
+                }
+            },
+            "scripts": {
+                "check": [
+                    "@composer validate --strict",
+                    "pint --test src tests config routes database resources/inspect.php",
+                    "phpstan analyse --no-progress",
+                    "phpunit tests",
+                    "@composer --working-dir=workbench check"
+                ],
+                "setup": [
+                    "@composer install",
+                    "@composer --working-dir=workbench install",
+                    "@php workbench/tools/setup.php",
+                    "@php workbench/artisan migrate --force"
+                ],
+                "bundle": [
+                    "@php tools/bundle.php"
+                ]
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "AlDente visual workflow runtime and Laravel integration",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "monolog/monolog",
@@ -6450,100 +6513,6 @@
                 }
             ],
             "time": "2026-04-26T05:33:54+00:00"
-        },
-        {
-            "name": "werft/graph-laravel",
-            "version": "0.10.0",
-            "dist": {
-                "type": "path",
-                "url": "../graph-laravel",
-                "reference": "1fcf0a01104cc60da384d104e7126e74e473c9dc"
-            },
-            "require": {
-                "laravel/framework": "^13.0",
-                "laravel/mcp": "^1.4",
-                "nikic/php-parser": "^5.6",
-                "opis/json-schema": "^2.6",
-                "php": "^8.3",
-                "werft/graph-php": "^0.9"
-            },
-            "require-dev": {
-                "laravel/pint": "^1.24",
-                "mockery/mockery": "^1.6",
-                "orchestra/testbench-core": "^11.0",
-                "phpstan/phpstan": "^2.1",
-                "phpunit/phpunit": "^12.0"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "Werft\\Laravel\\WerftServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Werft\\Laravel\\": "src/"
-                }
-            },
-            "scripts": {
-                "check": [
-                    "@composer validate --strict",
-                    "pint --test",
-                    "phpstan analyse --no-progress",
-                    "phpunit tests"
-                ]
-            },
-            "license": [
-                "proprietary"
-            ],
-            "description": "Werft Laravel",
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
-        },
-        {
-            "name": "werft/graph-php",
-            "version": "0.9.0",
-            "dist": {
-                "type": "path",
-                "url": "../graph-php",
-                "reference": "34a458349aab1e48f0b2a77361ae9c1e9b3bdef1"
-            },
-            "require": {
-                "ext-mbstring": "*",
-                "opis/json-schema": "^2.6",
-                "php": "^8.3"
-            },
-            "require-dev": {
-                "laravel/pint": "^1.24",
-                "phpstan/phpstan": "^2.1",
-                "phpunit/phpunit": "^12.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Werft\\Graph\\": "src/"
-                }
-            },
-            "scripts": {
-                "check": [
-                    "@composer validate --strict",
-                    "pint --test",
-                    "phpstan analyse --no-progress",
-                    "phpunit tests"
-                ]
-            },
-            "license": [
-                "proprietary"
-            ],
-            "description": "Werft Graph",
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
         }
     ],
     "packages-dev": [
