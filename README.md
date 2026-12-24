@@ -210,3 +210,9 @@ final class WorkflowReader extends Server
 ~~~
 
 To add a tool to Studio, extend `WerftTool`, define `schema()`, `outputSchema()` and the protected `execute()` method, declare additional abilities and set the side-effect hints. Register its class in `WerftServer::TOOLS` and add a tested example to `resources/mcp/examples.json`. The handbook reads the schemas from the tool.
+
+## Optional Studio execution traces
+
+Enable **Trace execution** before queuing to inspect routing. The Studio submission accepts a boolean `capture`, off by default. The worker publishes at pauses and completion. Configure the worker and web app with the same cache store and encryption key. Process-local array caches cannot share traces. Cache entries are encrypted and expire 15 minutes after publication. Cache failure is reported without replaying a run.
+
+Connected inputs and outputs can contain sensitive data. Strings are clipped after 160 characters. Objects expose only their type. An inspection stops at 512 events or 128 KiB of encoded events, whichever comes first. The queue marks incomplete traces. The owner can access the capture through Studio run details. Scoped workflow keys and MCP do not receive captures. Trace data does not create a saved result or change the retention of explicit output nodes.

@@ -5,3 +5,7 @@ Open the node library or press Ctrl/Cmd K. Drag an output to a compatible input 
 The Workflows browser lists files. Tabs track open files and drafts. Save As creates a separate workflow. Workflow interface exposes parameters, inputs and outputs. Compose groups a selection into a graph. Publish snapshots a local definition in the library. Detach a shared instance to edit it locally.
 
 Queue submits a snapshot. Inspect a run for pauses, previews and outputs. Results lists files created by storage nodes. MCP edits the server workspace. Coordinate changes while Studio is open. Preserve any local edits before reloading Studio to see external changes.
+
+In Select mode drag the grid to box-select, hold Shift to add or middle-drag to pan. F fits the selection or scene. Node appearance edits instance titles and tints. Frame selection groups nodes for movement. Double-click the frame header to edit membership. Deleting a frame leaves the nodes. Notes and frames are scene annotations. Auto arrange previews placement and leaves annotations and framed nodes fixed. Camera bookmarks are local to the open tab.
+
+In Studio enable Trace execution before Queue to inspect a particular loop iteration and hover cables. Only a matching snapshot queued in that page session gets overlays. Trace previews are private to Studio and expire 15 minutes after pause or finish. MCP does not receive these previews.

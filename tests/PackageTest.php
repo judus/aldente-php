@@ -189,6 +189,36 @@ final class PackageTest extends TestCase
             ->assertJsonPath('message', 'Connect a / text before running.');
     }
 
+    public function test_capture_is_opt_in_owner_only_encrypted_and_temporary(): void
+    {
+        $this->asUser(1);
+        $url = '/internal/flows/runs';
+        $body = ['workflow' => (string) Str::uuid(), 'name' => 'Inspect', 'document' => $this->graph()];
+        $this->postJson($url, $body + ['capture' => 'true'])->assertUnprocessable();
+        foreach ([false, true] as $capture) {
+            $id = $this->postJson($url, $body + ['capture' => $capture])->assertStatus(202)->json('id');
+            if (! is_string($id)) {
+                self::fail('Missing run ID');
+            }
+            Artisan::call('werft:work', ['--once' => true]);
+            $detail = $this->getJson("$url/$id")->assertOk();
+            if (! $capture) {
+                $detail->assertJsonPath('capture', null);
+
+                continue;
+            }
+            $detail->assertJsonPath('capture.entries.0.state', 'executed')->assertJsonPath('capture.entries.0.outputs.result', '2026:   Werft  ');
+            $raw = cache()->get('werft.inspection.'.$id);
+            self::assertIsString($raw);
+            self::assertStringNotContainsString('Werft', $raw);
+            $this->asUser(2);
+            $this->getJson("$url/$id")->assertNotFound();
+            $this->asUser(1);
+            $this->travel(16)->minutes();
+            $this->getJson("$url/$id")->assertJsonPath('capture', null);
+        }
+    }
+
     public function test_invalid_node_output_reaches_the_host_exception_handler(): void
     {
         config(['werft.nodes' => [BadGreeting::class]]);

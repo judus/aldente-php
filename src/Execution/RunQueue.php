@@ -51,7 +51,7 @@ final readonly class RunQueue
     }
 
     /** @return list<string> */
-    public function submit(string $owner, string $actor, string $workflow, string $name, mixed $document, stdClass $inputs, stdClass $breakpoints, int $copies, bool $next, ?string $scope = null, string $exceptions = 'never'): array
+    public function submit(string $owner, string $actor, string $workflow, string $name, mixed $document, stdClass $inputs, stdClass $breakpoints, int $copies, bool $next, ?string $scope = null, string $exceptions = 'never', bool $capture = false): array
     {
         if (! Str::isUuid($workflow) || trim($name) === '' || mb_strlen($name) > 80 || $copies < 1 || $copies > 20) {
             throw new InvalidGraph('Invalid workflow or copy count');
@@ -70,7 +70,7 @@ final readonly class RunQueue
                 throw new InvalidGraph("Unknown breakpoint $node");
             }
         }
-        $snapshot = json_encode(compact('document', 'inputs'), JSON_THROW_ON_ERROR);
+        $snapshot = json_encode(compact('document', 'inputs', 'capture'), JSON_THROW_ON_ERROR);
 
         $ids = [];
         $insert = function () use (&$ids, $exceptions, $scope, $owner, $actor, $workflow, $name, $snapshot, $points, $copies, $next, $plan): void {

@@ -11,6 +11,7 @@ use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Werft\Graph\Exceptions\InvalidGraph;
 use Werft\Laravel\Exceptions\RunConflict;
+use Werft\Laravel\Execution\InspectionTrace;
 use Werft\Laravel\Execution\PdfPreview;
 use Werft\Laravel\Execution\Run;
 use Werft\Laravel\Execution\RunControl;
@@ -52,14 +53,15 @@ final class RunController
         }
         $inputs = property_exists($body, 'inputs') ? $body->inputs : new stdClass;
         $points = $body->breakpoints ?? new stdClass;
+        $capture = property_exists($body, 'capture') ? $body->capture : false;
         $copies = $body->copies ?? 1;
         $next = $body->next ?? false;
         $exceptions = property_exists($body, 'exceptions') ? $body->exceptions : 'never';
-        if (! is_string($exceptions) || ! is_string($workflow) || ! is_string($name) || ! $inputs instanceof stdClass || ! $points instanceof stdClass || ! is_int($copies) || ! is_bool($next)) {
+        if (! is_bool($capture) || ! is_string($exceptions) || ! is_string($workflow) || ! is_string($name) || ! $inputs instanceof stdClass || ! $points instanceof stdClass || ! is_int($copies) || ! is_bool($next)) {
             abort(422, 'Invalid run submission');
         }
         try {
-            $ids = $queue->submit($request->attributes->getString('werft.owner'), $request->attributes->getString('werft.actor'), $workflow, $name, $document, $inputs, $points, $copies, $next, $scope, $exceptions);
+            $ids = $queue->submit($request->attributes->getString('werft.owner'), $request->attributes->getString('werft.actor'), $workflow, $name, $document, $inputs, $points, $copies, $next, $scope, $exceptions, $capture);
 
             return response()->json(['id' => $ids[0], 'ids' => $ids, 'status' => 'queued'], 202);
         } catch (InvalidGraph $error) {
@@ -109,7 +111,7 @@ final class RunController
             }
         }
 
-        return response()->json($run->detail($debug) + ['files' => $files, 'pdfPreviews' => $previews]);
+        return response()->json($run->detail($debug) + ['files' => $files, 'pdfPreviews' => $previews, 'capture' => $debug ? InspectionTrace::read($uuid) : null])->header('Cache-Control', 'private, no-store');
     }
 
     public function pdf(Request $request, string $uuid, string $preview): Response

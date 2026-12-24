@@ -23,6 +23,8 @@ use Werft\Laravel\Results\ResultWriter;
 /** A fresh PHP process owns one invocation and all live values, including during inspection. */
 final class Worker
 {
+    private ?InspectionTrace $capture = null;
+
     private bool $step = false;
 
     private int $previewBytes = 0;
@@ -62,9 +64,10 @@ final class Worker
                 throw new StudioConfigurationException('Missing run snapshot');
             }
             $job = json_decode($run->snapshot, false, 64, JSON_THROW_ON_ERROR);
-            if (! $job instanceof stdClass || ! ($job->document ?? null) instanceof stdClass || ! ($job->inputs ?? null) instanceof stdClass) {
+            if (! $job instanceof stdClass || ! ($job->document ?? null) instanceof stdClass || ! ($job->inputs ?? null) instanceof stdClass || ! is_bool($job->capture ?? null)) {
                 throw new StudioConfigurationException('Corrupt run snapshot');
             }
+            $this->capture = $job->capture ? new InspectionTrace($run->uuid) : null;
             $user = Auth::user();
             if (! $user) {
                 Auth::onceUsingId($run->actor);
@@ -96,6 +99,7 @@ final class Worker
     /** @param array<string,mixed> $changes */
     private function finish(int $id, array $changes): void
     {
+        $this->publishTrace();
         do {
             $run = Run::query()->findOrFail($id, ['id', 'status', 'revision', 'breakpoints', 'exceptions']);
             if (! in_array($run->status, Run::ACTIVE, true)) {
@@ -105,6 +109,16 @@ final class Worker
                 $changes = Run::finish('cancelled');
             }
         } while (! $run->transition($changes));
+    }
+
+    private function publishTrace(): void
+    {
+        try {
+            $this->capture?->publish();
+        } catch (Throwable $error) {
+            // An instrumentation failure must never invite replay of side effects.
+            report($error);
+        }
     }
 
     private function matches(Run $run, string $node, string $phase): bool
@@ -127,6 +141,9 @@ final class Worker
             $frame->outputs === null => 'before',
             default => 'after',
         };
+        if ($phase !== 'before') {
+            $this->capture?->record($frame);
+        }
         $clear = $phase === 'before' && isset($this->trace[$frame->id]);
         if ($clear) {
             unset($this->trace[$frame->id]);
@@ -173,12 +190,18 @@ final class Worker
                 $changes['trace'] = $this->trace;
             }
             if ($stop) {
+                // A client that observes this revision must already be able to fetch the trace.
+                $this->publishTrace();
                 $changes += ['status' => 'paused', 'inspection' => json_encode($frame->inspect(), JSON_THROW_ON_ERROR)];
             } else {
                 $changes['inspection'] = $frame->iteration ? json_encode(['iteration' => (object) $frame->iteration->progress()], JSON_THROW_ON_ERROR) : null;
             }
         } while (! $run->transition($changes));
         if (! $stop) {
+            if ($phase === 'before') {
+                $this->capture?->start();
+            }
+
             return;
         }
         $until = microtime(true) + Config::integer('werft.pause_seconds');
@@ -193,6 +216,10 @@ final class Worker
             }
             $this->step = $run->status === 'stepping';
             if ($run->transition(['status' => 'running', 'inspection' => null])) {
+                if ($phase === 'before') {
+                    $this->capture?->start();
+                }
+
                 return;
             }
         }
