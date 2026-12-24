@@ -1,6 +1,6 @@
 # For Each and typed collections
 
-Use a single `for_each_v1` block. Return is an input on the right of this block. Connect it to a processed value from this iteration. The loop automatically collects one entry for each active return.
+Use a single `for_each_v1` block. Send, Index, Count and Return sit along the bottom edge. Return is the input. Place the loop body below the block and the Results consumer to its right. Connect it to a processed value from this iteration. The loop automatically collects one entry for each active return.
 
 For a SQLite query returning a name column, use these connections. In workflow JSON, substitute the block IDs for the types below. Both references to the Send and Return sockets belong to the same block.
 

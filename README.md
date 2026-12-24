@@ -100,7 +100,7 @@ The worker retains native PHP objects in memory. Restarting the process loses su
 
 ## For Each in Studio
 
-Add **For Each** from the node picker. Drag **Database Query → Rows** to **Collection**. Connect **Send** to **JSON Extract → Document**, enter `/name` and wire **Text** back to **Return** on the right of For Each. Connect **Results** to **JSON Encode → Value** and **JSON** to **Output Text**. Queue the workflow to get one ordered JSON array.
+Add **For Each** from the node picker. Drag **Database Query → Rows** to **Collection**. Place the loop body below For Each. Connect **Send** to **JSON Extract → Document**, enter `/name` and wire **Text** back to **Return** at the bottom of For Each. Connect **Results** to **JSON Encode → Value** and **JSON** to **Output Text**. Queue the workflow to get one ordered JSON array.
 
 Right-click For Each and choose **Collapse loop into composition**. Name the composition, open it to edit the body, save it to the library or choose **Expand loop** to restore inline nodes. External cables remain connected. The same workflow format supports nested loops and compositions inside the body.
 

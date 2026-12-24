@@ -15,3 +15,5 @@ Import Werft\Graph\UI. Pass elements to NodeSchema::create in the controls list.
     ])
 
 A helper method can return a group. Keep field names unique. Ranges need consistent numeric types, ordered bounds, positive steps and aligned defaults. Set dropdowns to option keys. A connectable control adds an input socket automatically. Read title with getString('title') whether it came from a cable or the widget.
+
+Pass `bottomPorts: ['send', 'index', 'count', 'return']` to `NodeSchema::create` to place standalone sockets along the bottom in that order. Each name must identify exactly one declared input or output. Keep connectable controls on their field rows. Inputs point up and outputs point down. Placement has no effect on execution.
