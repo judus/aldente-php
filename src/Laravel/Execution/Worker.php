@@ -43,17 +43,20 @@ final class Worker
     /** @var list<array{id:string,title:string,value:scalar,preview:bool}> */
     private array $displays = [];
 
-    public static function pending(): ?Run
+    public static function pending(?string $uuid = null): ?Run
     {
         $query = Run::query()->where('status', 'queued');
+        if ($uuid !== null) {
+            $query->where('uuid', $uuid);
+        }
         $query->orderByDesc('priority')->orderBy('id');
 
         return $query->first();
     }
 
-    public function once(): void
+    public function once(?string $uuid = null): void
     {
-        $run = self::pending();
+        $run = self::pending($uuid);
         if (! $run || ! $run->transition(['status' => 'running', 'deadline' => now()->addSeconds(Config::integer('aldente.run_seconds'))])) {
             return;
         }

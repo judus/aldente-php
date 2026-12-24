@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Maduser\Aldente\Laravel\Services;
 
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\RequestException;
+use Laravel\Ai\AiManager;
+use Laravel\Ai\Exceptions\AiException;
+use Laravel\Ai\Exceptions\RateLimitedException;
+use Laravel\Ai\Gateway\StepContext;
+use Laravel\Ai\Gateway\TextGenerationOptions;
+use Laravel\Ai\Messages\UserMessage;
 use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
 
 final readonly class OpenAiResponses
 {
-    public function __construct(private Factory $http) {}
+    public function __construct(private AiManager $ai) {}
 
     /** @return array{text:string,tokens:int} */
     public function request(string $service, string $instructions, string $prompt, int $maxTokens): array
@@ -24,25 +29,31 @@ final readonly class OpenAiResponses
         if (trim($prompt) === '') {
             throw new AiRequestFailed('Enter a prompt or connect a text output.');
         }
-        $body = ['model' => $model, 'input' => $prompt, 'max_output_tokens' => $maxTokens, 'store' => false];
-        if ($instructions !== '') {
-            $body['instructions'] = $instructions;
-        }
-
+        $provider = $this->ai->createOpenaiDriver([
+            'name' => $service, 'driver' => 'openai', 'key' => $key, 'store' => false,
+        ]);
         try {
-            $response = $this->http->withToken($key)->acceptJson()->withoutRedirecting()
-                ->connectTimeout(10)->timeout(90)->post('https://api.openai.com/v1/responses', $body);
-        } catch (ConnectionException) {
-            throw new AiRequestFailed('Could not reach OpenAI. Check network access before retrying.');
-        }
-
-        if (! $response->successful()) {
-            $hint = match ($response->status()) {
+            $step = $provider->textGateway()->generateTextStep(
+                $provider, $model, $instructions, [new UserMessage($prompt)], [], null,
+                new TextGenerationOptions(maxTokens: $maxTokens), 90, new StepContext,
+            );
+        } catch (RateLimitedException) {
+            throw new AiRequestFailed('OpenAI rate limit reached. Check your quota and retry later.');
+        } catch (AiException) {
+            throw new AiRequestFailed('OpenAI request failed. Check the service, model and available credit.');
+        } catch (RequestException $error) {
+            $status = $error->response->status();
+            $hint = match ($status) {
                 401, 403 => 'Check the service key and model access.',
                 429 => 'Check the rate limit and available credit.',
                 default => 'Check the configured model and request size.',
             };
-            throw new AiRequestFailed("OpenAI returned HTTP {$response->status()}. $hint");
+            throw new AiRequestFailed("OpenAI returned HTTP {$status}. $hint");
+        }
+        // The SDK exposes only the first text part. Keep every output part and billed total.
+        $response = $step->raw;
+        if ($response === null) {
+            throw new AiRequestFailed('Missing OpenAI response.');
         }
         $output = $response->json('output');
         $tokens = $response->json('usage.total_tokens');

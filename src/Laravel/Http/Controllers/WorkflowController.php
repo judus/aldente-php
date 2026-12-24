@@ -15,18 +15,30 @@ final readonly class WorkflowController
 {
     public function __construct(private WorkspaceValidator $validator) {}
 
+    /** @return list<object{id:string,name:string,saved:\stdClass}> */
+    private function files(Request $request): array
+    {
+        $scope = $request->attributes->get('aldente.workflow');
+        $row = DB::table('aldente_workspaces')->where('owner', $request->attributes->getString('aldente.owner'))->first();
+        $files = [];
+        if ($row) {
+            foreach ($this->validator->stored($row->payload)->files as $file) {
+                if ($file->saved !== null && ($scope === null || $scope === $file->id)) {
+                    $files[] = (object) ['id' => $file->id, 'name' => $file->name, 'saved' => $file->saved];
+                }
+            }
+        }
+        abort_if($scope !== null && ! $files, 404);
+
+        return $files;
+    }
+
     /** @return object{id:string,name:string,saved:\stdClass} */
     public function saved(Request $request, string $workflow): object
     {
-        $scope = $request->attributes->get('aldente.workflow');
-        abort_if($scope !== null && $scope !== $workflow, 404);
-        $row = DB::table('aldente_workspaces')->where('owner', $request->attributes->getString('aldente.owner'))->first();
-        if (! $row) {
-            abort(404);
-        }
-        foreach ($this->validator->stored($row->payload)->files as $file) {
-            if ($file->id === $workflow && $file->saved) {
-                return (object) ['id' => $file->id, 'name' => $file->name, 'saved' => $file->saved];
+        foreach ($this->files($request) as $file) {
+            if ($file->id === $workflow) {
+                return $file;
             }
         }
         abort(404);
@@ -34,9 +46,12 @@ final readonly class WorkflowController
 
     public function index(Request $request): JsonResponse
     {
-        $file = $this->saved($request, $request->attributes->getString('aldente.workflow'));
+        $items = [];
+        foreach ($this->files($request) as $file) {
+            $items[] = ['id' => $file->id, 'name' => $file->name];
+        }
 
-        return response()->json([['id' => $file->id, 'name' => $file->name]]);
+        return response()->json($items);
     }
 
     public function schema(Request $request, string $workflow, Compiler $compiler): JsonResponse

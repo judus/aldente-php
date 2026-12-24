@@ -116,7 +116,10 @@ NODE;
         if (! is_string($id)) {
             self::fail('Missing id');
         }
-        (new Worker)->once();
+        (new Worker)->once((string) Str::uuid());
+        self::assertSame($id, Worker::pending()?->uuid);
+        Artisan::call('aldente:worker', ['--once' => true, '--run' => $id]);
+        self::assertNull(Worker::pending());
         $this->getJson('/aldente/runs/'.$id)->assertJsonPath('outputs.0.value', 'HELLO');
         $native = app(Registry::class)->get('my_text_v1') ?? self::fail('Missing saved node');
         self::assertSame('Maduser\Aldente\Nodes\MyText', $native->class);

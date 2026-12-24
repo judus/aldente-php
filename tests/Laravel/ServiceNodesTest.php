@@ -6,6 +6,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Laravel\Ai\AiServiceProvider;
 use Maduser\Aldente\Graph\Catalog\Registry;
 use Maduser\Aldente\Graph\Execution\Runner;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
@@ -24,7 +25,7 @@ final class ServiceNodesTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [AldenteServiceProvider::class];
+        return [AldenteServiceProvider::class, AiServiceProvider::class];
     }
 
     protected function setUp(): void
@@ -92,7 +93,10 @@ final class ServiceNodesTest extends TestCase
         self::assertSame(['Hello Ada', 42], array_column(app(Runner::class)->run($doc), 'value'));
         Http::assertSentCount(1);
         Http::assertSent(static fn (Request $r): bool => $r->hasHeader('Authorization', 'Bearer private-two')
-            && $r['model'] === 'second-model' && $r['input'] === '[{"name":"Ada"}]' && $r['instructions'] === 'Return JSON'
+            && $r['model'] === 'second-model' && $r['input'] === [
+                ['role' => 'system', 'content' => 'Return JSON'],
+                ['role' => 'user', 'content' => [['type' => 'input_text', 'text' => '[{"name":"Ada"}]']]],
+            ]
             && $r['max_output_tokens'] === 256 && $r['store'] === false);
     }
 
