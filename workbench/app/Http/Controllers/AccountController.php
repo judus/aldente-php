@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Werft\Studio\Http\Controllers;
+
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+use Werft\Studio\Http\LocalAccess;
+use Werft\Studio\User;
+
+final class AccountController
+{
+    private function firstRun(Request $request): bool
+    {
+        if (User::query()->exists()) {
+            return false;
+        }
+        abort_unless(LocalAccess::allows($request), 403, 'Initialize Werft on loopback first.');
+
+        return true;
+    }
+
+    public function index(Request $request): View
+    {
+        return view('account', ['setup' => $this->firstRun($request)]);
+    }
+
+    public function login(Request $request): RedirectResponse
+    {
+        $setup = $this->firstRun($request);
+        $fields = $request->validate([
+            'email' => ['required', 'email', 'max:254'],
+            'password' => $setup ? ['required', 'string', 'min:12', 'max:72', 'confirmed'] : ['required', 'string'],
+        ]);
+        if ($setup) {
+            $password = Arr::string($fields, 'password');
+            abort_if(strlen($password) > 72, 422, 'Password exceeds 72 bytes.');
+            $user = new User;
+            $user->setAttribute('id', 1);
+            $user->setAttribute('email', $fields['email']);
+            $user->setAttribute('password', Hash::make($password));
+            try {
+                $user->save();
+            } catch (UniqueConstraintViolationException) {
+                abort(409);
+            }
+            Auth::login($user);
+        } elseif (! Auth::attempt($fields)) {
+            throw ValidationException::withMessages(['email' => 'The credentials did not match.']);
+        }
+        $request->session()->regenerate();
+
+        return redirect()->route('werft.studio');
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login');
+    }
+}

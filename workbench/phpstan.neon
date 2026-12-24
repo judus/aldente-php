@@ -1,0 +1,11 @@
+parameters:
+    level: max
+    paths:
+        - app
+        - tools
+        - bootstrap/app.php
+        - bootstrap/providers.php
+        - config
+        - database/migrations
+        - routes
+        - public/index.php

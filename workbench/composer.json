@@ -1,0 +1,77 @@
+{
+    "name": "werft/studio",
+    "description": "Werft Studio",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3",
+        "ext-sqlite3": "*",
+        "laravel/framework": "^13.0",
+        "laravel/sanctum": "^4.5",
+        "werft/graph-laravel": "^0.10"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.24",
+        "phpstan/phpstan": "^2.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Werft\\Studio\\": "app/"
+        }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../graph-php",
+            "options": {
+                "versions": {
+                    "werft/graph-php": "0.9.0"
+                },
+                "symlink": true,
+                "reference": "config"
+            }
+        },
+        {
+            "type": "path",
+            "url": "../graph-laravel",
+            "options": {
+                "versions": {
+                    "werft/graph-laravel": "0.10.0"
+                },
+                "symlink": true,
+                "reference": "config"
+            }
+        }
+    ],
+    "scripts": {
+        "check": [
+            "@composer validate --strict",
+            "pint --test",
+            "phpstan analyse --no-progress",
+            "@composer --working-dir=../graph-php check",
+            "@composer --working-dir=../graph-laravel check",
+            "npm --prefix ../demo run check",
+            "npm --prefix ../demo run check:laravel"
+        ],
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ],
+        "setup": [
+            "@composer install",
+            "@composer --working-dir=../graph-php install",
+            "@composer --working-dir=../graph-laravel install",
+            "npm --prefix ../demo run setup",
+            "npm --prefix ../demo run build:laravel",
+            "@php tools/setup.php",
+            "@php artisan migrate --force"
+        ],
+        "bundle": [
+            "npm --prefix ../demo run build:laravel",
+            "@php tools/bundle.php"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
