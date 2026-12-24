@@ -18,10 +18,10 @@ use Orchestra\Testbench\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Werft\Graph\Catalog\Registry;
 use Werft\Laravel\Mcp\Ability;
-use Werft\Laravel\Mcp\Tools\CreateWorkflow;
-use Werft\Laravel\Mcp\Tools\DeleteWorkflow;
-use Werft\Laravel\Mcp\Tools\ListWorkflows;
-use Werft\Laravel\Mcp\Tools\TestNode;
+use Werft\Laravel\Mcp\Tools\Source\TestNode;
+use Werft\Laravel\Mcp\Tools\Workflows\CreateWorkflow;
+use Werft\Laravel\Mcp\Tools\Workflows\DeleteWorkflow;
+use Werft\Laravel\Mcp\Tools\Workflows\ListWorkflows;
 use Werft\Laravel\Mcp\WerftServer;
 use Werft\Laravel\WerftServiceProvider;
 

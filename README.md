@@ -26,7 +26,7 @@ Use snake_case IDs and a positive version. Studio keys combine both (for example
 
 ## Data and AI services
 
-The default registry includes `Werft\Graph\Nodes\JsonDecode`, `JsonEncode` and `JsonExtract`. If your host published a node list, register these classes there. Each service node is opt-in. Add `Werft\Laravel\Nodes\DatabaseQuery::class` or `Werft\Laravel\Nodes\AiRequest::class` to `nodes` and supply its profiles in `config/werft.php`. For example, the two profile entries below belong at the top level.
+The default registry includes `Werft\Graph\Nodes\Json\JsonDecode`, `JsonEncode` and `JsonExtract`. If your host published a node list, register these classes there. Each service node is opt-in. Add `Werft\Laravel\Nodes\DatabaseQuery::class` or `Werft\Laravel\Nodes\AiRequest::class` to `nodes` and supply its profiles in `config/werft.php`. For example, the two profile entries below belong at the top level.
 
 ```php
 'databases' => [
@@ -65,6 +65,10 @@ A private workspace stores current saved documents, recoverable drafts, open tab
 ## Source map
 
 Start at WerftServiceProvider in src/ for container bindings and package registration. Console contains Artisan commands. Http groups controllers and middleware, Source manages editable PHP files, and Workspace validates stored workflows and releases. The package routes live in routes/web.php.
+
+Follow a run from [routes](routes/web.php) through [HTTP controllers](src/Http/Controllers), [RunQueue](src/Execution/RunQueue.php) and [Worker](src/Execution/Worker.php). [Nodes](src/Nodes) use Laravel [services](src/Services) or write [results](src/Results). The framework-independent compiler and runner live in the sibling `graph-php` package.
+
+[WerftServer](src/Mcp/WerftServer.php) lists each MCP tool directly. The [tool directories](src/Mcp/Tools) group PHP implementations by task. When upgrading an application with explicit registrations, update PHP imports to the new tool namespaces and compare published node imports with [the default registry](config/werft.php). Tool names and workflow type IDs are unchanged.
 
 ## Development
 
@@ -106,13 +110,13 @@ Right-click For Each and choose **Collapse loop into composition**. Name the com
 
 Send, Index and Count drive the per-item branches. Each active Return contributes one value to Results. A returned list stays nested. Use **Flatten** to concatenate one level of typed lists. Break and Continue take active branch signals. Route handled failures to Continue to skip the failed item. Leave Return disconnected to run side effects alone. Set a breakpoint in the body to inspect each iteration. Use unique save paths when you want separate files. Reusing an exact path overwrites earlier iterations.
 
-Hosts with an explicit node list can register `ForEachNode`, `Flatten`, `LoopBreak` and `LoopContinue` from `Werft\Graph\Nodes`. See the PHP runtime guide for collection contracts and execution limits.
+Hosts with an explicit node list can register `ForEachNode`, `Flatten`, `LoopBreak` and `LoopContinue` from `Werft\Graph\Nodes\Collections`. See the PHP runtime guide for collection contracts and execution limits.
 
 ## Branches and error handling
 
 **Numbers → Integer** supplies a signed integer constant. Set **Value** (default 0) and connect **Result** to Compare, Select or another integer input.
 
-Use **Flow → Select** to choose between two available values. Connect Compare to **Condition**, the replacement to **If true**, and the original value to **If false**. Both inputs must be active and share a compatible type. A disconnected Condition uses the toggle. Hosts with a published node list can register `Werft\Graph\Nodes\Select::class`.
+Use **Flow → Select** to choose between two available values. Connect Compare to **Condition**, the replacement to **If true**, and the original value to **If false**. Both inputs must be active and share a compatible type. A disconnected Condition uses the toggle. Hosts with a published node list can register `Werft\Graph\Nodes\Flow\Select::class`.
 
 For an existing host moving to 0.9, run `php artisan migrate` to add exception settings and execution traces. If you published the config, add the desired Flow and Errors classes from the package's `config/werft.php` to your node list. Rebuild configuration caches and restart workers.
 
@@ -200,8 +204,8 @@ Each class under `Werft\Laravel\Mcp\Tools` extends Laravel's `Tool` through `Wer
 
 ~~~php
 use Laravel\Mcp\Server;
-use Werft\Laravel\Mcp\Tools\ListWorkflows;
-use Werft\Laravel\Mcp\Tools\ReadWorkflow;
+use Werft\Laravel\Mcp\Tools\Workflows\ListWorkflows;
+use Werft\Laravel\Mcp\Tools\Workflows\ReadWorkflow;
 
 final class WorkflowReader extends Server
 {

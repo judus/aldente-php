@@ -180,7 +180,7 @@ final class PackageTest extends TestCase
 
     public function test_missing_connection_identifies_the_input_in_studio(): void
     {
-        config(['werft.nodes' => [Graph\Nodes\ChangeCase::class]]);
+        config(['werft.nodes' => [Graph\Nodes\Text\ChangeCase::class]]);
         $this->asUser(1);
         $doc = $this->graph('case_v1');
         $doc['root']['nodes'][0]['values'] = (object) [];
@@ -257,7 +257,7 @@ final class PackageTest extends TestCase
     {
         $this->asUser(1);
         $disk = Storage::fake('local');
-        config(['werft.nodes' => [Graph\Nodes\Text::class, Graph\Nodes\PreviewText::class, SaveText::class]]);
+        config(['werft.nodes' => [Graph\Nodes\Values\Text::class, Graph\Nodes\Text\PreviewText::class, SaveText::class]]);
         $doc = $this->graph('text_v1');
         $doc['root']['nodes'][0]['values'] = (object) ['text' => 'note'];
         foreach (['b' => 'preview_text_v1', 'c' => 'save_text_v1'] as $id => $type) {
@@ -321,7 +321,7 @@ final class PackageTest extends TestCase
         $this->asUser(1);
         $this->travelTo(new Carbon('2026-12-22 14:05:06'));
         $disk = Storage::fake('local');
-        config(['werft.nodes' => [Graph\Nodes\Text::class, SaveText::class]]);
+        config(['werft.nodes' => [Graph\Nodes\Values\Text::class, SaveText::class]]);
         $doc = $this->graph('text_v1');
         $doc['root']['nodes'][0]['values'] = new stdClass;
         $doc['root']['nodes'][] = ['id' => 'b', 'type' => 'save_text_v1', 'position' => ['x' => 0, 'y' => 0], 'values' => (object) ['filename' => 'myfolder/mytext-<DD-MM-YYYY>.txt', 'workflow' => 'sidecar']];
@@ -390,7 +390,7 @@ final class PackageTest extends TestCase
 
     public function test_routed_exception_has_a_distinct_terminal_state_and_private_trace(): void
     {
-        config(['werft.nodes' => [Graph\Nodes\RaiseError::class, Graph\Nodes\ErrorDetails::class]]);
+        config(['werft.nodes' => [Graph\Nodes\Errors\RaiseError::class, Graph\Nodes\Errors\ErrorDetails::class]]);
         $this->asUser(1);
         $doc = $this->graph('raise_error_v1');
         $doc['root']['nodes'][0]['values'] = (object) ['message' => 'private'];

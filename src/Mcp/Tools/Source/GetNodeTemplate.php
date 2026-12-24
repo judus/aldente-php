@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Tools;
+namespace Werft\Laravel\Mcp\Tools\Source;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\File;
@@ -33,7 +33,7 @@ final class GetNodeTemplate extends WerftTool
     protected function execute(Arguments $args, Identity $actor): array
     {
         $name = $args->string('name');
-        $stub = File::get(__DIR__.'/../../../resources/node.stub');
+        $stub = File::get(__DIR__.'/../../../../resources/node.stub');
         $source = strtr($stub, ['{{ namespace }}' => 'Werft\Nodes', '{{ class }}' => $name, '{{ id }}' => Str::snake($name)]);
 
         return compact('name', 'source');

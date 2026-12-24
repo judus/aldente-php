@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Tools;
+namespace Werft\Laravel\Mcp\Tools\Results;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Werft\Laravel\Mcp\Arguments;

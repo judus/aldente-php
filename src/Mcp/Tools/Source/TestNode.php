@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp\Tools;
+namespace Werft\Laravel\Mcp\Tools\Source;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Str;

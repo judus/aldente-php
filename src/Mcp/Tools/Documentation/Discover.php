@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Werft\Laravel\Mcp;
+namespace Werft\Laravel\Mcp\Tools\Documentation;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Werft\Laravel\Mcp\Arguments;
+use Werft\Laravel\Mcp\Handbook;
+use Werft\Laravel\Mcp\WerftTool;
 use Werft\Laravel\Workspace\Identity;
 
 final class Discover extends WerftTool
