@@ -2,15 +2,21 @@
 
 `maduser/aldente-php` supplies the workflow runtime, standard nodes, Laravel integration and MCP server. Use Laravel 13 with PHP 8.3+ and session authentication. The optional editor is built separately from [aldente-app](https://github.com/judus/aldente-app).
 
-## Install from GitHub
+## Install from Packagist
 
 ```sh
-composer config repositories.aldente vcs https://github.com/judus/aldente-php
-composer require maduser/aldente-php:dev-main
+composer require maduser/aldente-php:^0.4.0
 php artisan aldente:install
 ```
 
-Commit the application lockfile. For the editor install the [matching app version](studio.lock.json) with npm, then run `php artisan aldente:studio` at build time. It verifies the package, version, API and manifest before installing files under `resources/studio/` in your application. Deploy that generated directory alongside the PHP application. No Node service runs in production.
+Commit the application lockfile. For the optional editor, install the [matching app version](studio.lock.json) from npm and build the assets in the Laravel project.
+
+```sh
+npm install --save-dev --save-exact @maduser/aldente-app@0.4.0
+php artisan aldente:studio
+```
+
+Commit the npm lockfile. The Artisan command verifies the package, version, API and manifest before installing files under `resources/studio/` in your application. Deploy that generated directory alongside the PHP application. No Node service runs in production.
 
 The installer publishes config/aldente.php without overwriting local changes and migrates only the AlDente tables. Composer discovery registers the service provider automatically.
 
