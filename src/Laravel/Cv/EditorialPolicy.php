@@ -24,26 +24,33 @@ final readonly class EditorialPolicy
         }
     }
 
-    public function fields(): Fields
+    public function selectsEmployment(SourceBook $source): bool
+    {
+        return ! $this->keepHistory && $source->jobs !== [];
+    }
+
+    public function fields(SourceBook $source): Fields
     {
         $fields = ['profile' => 'string', 'projects' => 'string[]'];
-        if (! $this->keepHistory) {
+        $choices = ['profile' => array_keys($source->profiles), 'projects' => array_keys($source->choices)];
+        if ($this->selectsEmployment($source)) {
             $fields['employment'] = 'string[]';
+            $choices['employment'] = array_keys($source->jobs);
         }
         if (! $this->fixedLayout) {
             $fields += ['font' => 'int', 'margin' => 'int'];
         }
 
-        return new Fields(JsonDocument::fromValue($fields)->encode());
+        return new Fields(JsonDocument::fromValue($fields)->encode(), $choices);
     }
 
-    public function instructions(): string
+    public function instructions(SourceBook $source): string
     {
         return implode(' ', [
             "Aim for {$this->minimum}–{$this->maximum} pages. Use the space for relevant evidence.",
-            'Select one profile. Rank projects within each group by direct evidence for the vacancy. Use at most one variant per project.',
+            'Return catalogue keys only. Select one profile ID. Rank project IDs within each group by direct evidence for the vacancy. Use at most one variant per project.',
             $this->keepProjects ? 'All projects are required. List the strongest first. Unranked projects follow in source order with their original wording.' : 'List only projects to include, at least one.',
-            $this->keepHistory ? 'All employment is retained in source order.' : 'Choose employment IDs, keeping recent roles and avoiding gaps.',
+            $this->selectsEmployment($source) ? 'Choose employment IDs, keeping recent roles and avoiding gaps.' : 'All employment is retained in source order.',
             $this->fixedLayout ? 'Layout is locked at 10 pt and 43 pt margins.' : 'Use integer font 10–12 pt and margin 32–60 pt. Start at 11 and 43.',
         ]);
     }

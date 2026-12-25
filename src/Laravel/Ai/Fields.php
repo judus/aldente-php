@@ -17,7 +17,8 @@ final readonly class Fields
     /** @var array<string,string> */
     public array $types;
 
-    public function __construct(string $description)
+    /** @param array<string,list<string>> $choices Allowed values for a string or each item in a string list. */
+    public function __construct(string $description, private array $choices = [])
     {
         $fields = JsonDocument::parse($description)->jsonSerialize();
         if (! $fields instanceof stdClass) {
@@ -30,6 +31,11 @@ final readonly class Fields
             }
             $types[$name] = $type;
         }
+        foreach ($choices as $name => $values) {
+            if (! in_array($types[$name] ?? null, ['string', 'string[]'], true) || ! $values || count(array_unique($values)) !== count($values)) {
+                throw new AiRequestFailed('Provide distinct choices for a declared string or string list.');
+            }
+        }
         $this->types = $types;
     }
 
@@ -38,6 +44,12 @@ final readonly class Fields
     {
         $fields = [];
         foreach ($this->types as $name => $type) {
+            if (isset($this->choices[$name])) {
+                $item = $schema->string()->enum($this->choices[$name]);
+                $fields[$name] = ($type === 'string[]' ? $schema->array()->items($item) : $item)->required();
+
+                continue;
+            }
             $fields[$name] = (match ($type) {
                 'string' => $schema->string(),
                 'int' => $schema->integer(),
@@ -66,6 +78,9 @@ final readonly class Fields
             foreach ($list ? $value : [$value] as $item) {
                 if (! Signal::accepts(rtrim($type, '[]'), $item) && ! ($type === 'float' && is_int($item))) {
                     throw new AiRequestFailed("Expected $type for $key.");
+                }
+                if (isset($this->choices[$key]) && ! in_array($item, $this->choices[$key], true)) {
+                    throw new AiRequestFailed("The agent returned an unsupported choice for $key. Select an ID from the supplied catalogue.");
                 }
             }
         }

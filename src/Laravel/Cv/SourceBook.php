@@ -135,7 +135,7 @@ final readonly class SourceBook
             $remaining[$entry['group']][$entry['index']] ??= $id;
         }
         foreach ($ranked as $id) {
-            $entry = $this->choices[$id] ?? throw new InvalidEdition("Unknown project reference: $id");
+            $entry = $this->choices[$id] ?? throw new InvalidEdition('Unknown project reference. Select a project ID from the source catalogue.');
             unset($remaining[$entry['group']][$entry['index']]);
         }
         foreach ($remaining as $group) {
@@ -161,7 +161,7 @@ final readonly class SourceBook
         $picked = ['professional' => [], 'personal' => []];
         $used = [];
         foreach ($ids as $id) {
-            $entry = $this->choices[$id] ?? throw new InvalidEdition("Unknown project reference: $id");
+            $entry = $this->choices[$id] ?? throw new InvalidEdition('Unknown project reference. Select a project ID from the source catalogue.');
             $group = $entry['group'];
             $index = $entry['index'];
             if (isset($used[$group][$index])) {

@@ -27,7 +27,7 @@ final readonly class Selection
     {
         $profile = $proposal->at('/profile');
         $ids = $proposal->at('/projects');
-        $jobs = $policy->keepHistory ? array_keys($book->jobs) : $proposal->at('/employment');
+        $jobs = $policy->selectsEmployment($book) ? $proposal->at('/employment') : array_keys($book->jobs);
         if (! is_array($jobs) || ! array_is_list($jobs)) {
             throw new InvalidEdition('Use an employment list.');
         }

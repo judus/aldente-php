@@ -13,6 +13,8 @@ use Maduser\Aldente\Graph\Execution\Runner;
 use Maduser\Aldente\Graph\Nodes\Text\OutputText;
 use Maduser\Aldente\Graph\Nodes\Text\PreviewText;
 use Maduser\Aldente\Graph\PdfDocument;
+use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
+use Maduser\Aldente\Laravel\Exceptions\InvalidEdition;
 use Maduser\Aldente\Laravel\Exceptions\RunCancelled;
 use Maduser\Aldente\Laravel\Exceptions\StudioConfigurationException;
 use Maduser\Aldente\Laravel\Nodes\PreviewPdf;
@@ -93,7 +95,7 @@ final class Worker
             $this->finish($id, Run::finish($this->recovered ? 'completed_with_errors' : 'completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $run->total]);
         } catch (RunCancelled $error) {
             $this->finish($id, Run::finish('cancelled', $error->getMessage()));
-        } catch (InvalidGraph|OutputLimitExceeded $error) {
+        } catch (AiRequestFailed|InvalidEdition|InvalidGraph|OutputLimitExceeded $error) {
             $this->finish($id, Run::finish('failed', $error->getMessage()));
         } catch (Throwable $error) {
             $this->finish($id, Run::finish('failed', 'Execution failed. Check the worker log.'));

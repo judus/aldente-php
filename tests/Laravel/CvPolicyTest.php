@@ -33,7 +33,7 @@ final class CvPolicyTest extends TestCase
     {
         $book = $this->source('["tech-stack","intro text"]');
         $policy = new EditorialPolicy(4, 5, true, true, true, null);
-        self::assertSame(['profile', 'projects'], array_keys($policy->fields()->types));
+        self::assertSame(['profile', 'projects'], array_keys($policy->fields($book)->types));
         self::assertFalse($policy->accepts(3));
         self::assertTrue($policy->accepts(5));
         self::assertFalse($policy->accepts(6));

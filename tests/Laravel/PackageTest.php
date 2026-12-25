@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Maduser\Aldente\Graph;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
+use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
+use Maduser\Aldente\Laravel\Exceptions\InvalidEdition;
 use Maduser\Aldente\Laravel\Exceptions\StudioConfigurationException;
 use Maduser\Aldente\Laravel\Exceptions\WorkspaceStorageException;
 use Maduser\Aldente\Laravel\Execution\Run;
@@ -49,6 +51,21 @@ final class BadGreeting implements Graph\NodeInterface
     public function execute(Graph\ExecutionContextInterface $context): array
     {
         return ['result' => 42];
+    }
+}
+
+final class FailingSelection implements Graph\NodeInterface
+{
+    public function __construct(private Throwable $failure) {}
+
+    public static function getSchema(): Graph\NodeSchema
+    {
+        return Greeting::getSchema();
+    }
+
+    public function execute(Graph\ExecutionContextInterface $context): array
+    {
+        throw $this->failure;
     }
 }
 
@@ -285,6 +302,20 @@ final class PackageTest extends TestCase
             $this->execute($doc, 'b')->assertJsonPath('outputs.0.value', 'Hello AlDente');
         } finally {
             File::deleteDirectory($root);
+        }
+    }
+
+    public function test_queue_exposes_actionable_cv_errors_and_keeps_unexpected_exceptions_private(): void
+    {
+        $this->asUser(1);
+        config(['aldente.nodes' => [FailingSelection::class]]);
+        foreach ([
+            'Check the project IDs.' => new AiRequestFailed('Check the project IDs.'),
+            'Select one variant.' => new InvalidEdition('Select one variant.'),
+            'Execution failed. Check the worker log.' => new RuntimeException('Private provider response'),
+        ] as $message => $error) {
+            app()->instance(Throwable::class, $error);
+            $this->execute($this->graph())->assertJsonPath('status', 'failed')->assertJsonPath('error', $message);
         }
     }
 

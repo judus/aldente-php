@@ -183,6 +183,14 @@ JSON, flags: JSON_THROW_ON_ERROR);
         self::assertContains('report', $visited);
         self::assertNotContains('save', $visited);
         Http::assertSentCount(5);
+        foreach ([1, 3] as $index) {
+            $request = data_get(Http::recorded(), "$index.0");
+            self::assertInstanceOf(Request::class, $request);
+            $properties = data_get($request->data(), 'text.format.schema.properties');
+            self::assertSame(['profile-0', 'profile-1'], data_get($properties, 'profile.enum'));
+            self::assertSame(['personal-0-0', 'personal-1-0', 'professional-0-0', 'professional-0-1', 'professional-1-0', 'professional-2-0'], data_get($properties, 'projects.items.enum'));
+            self::assertSame(['job-0', 'job-1'], data_get($properties, 'employment.items.enum'));
+        }
         Http::assertNotSent(static fn (Request $request): bool => data_get($request->data(), 'text.format.strict') !== true
             || data_get($request->data(), 'text.format.schema.additionalProperties') !== false);
         Http::assertSent(static fn (Request $request): bool => str_contains($request->body(), 'input_file') && str_contains($request->body(), 'JVBER'));
@@ -192,13 +200,15 @@ JSON, flags: JSON_THROW_ON_ERROR);
     {
         $doc = json_decode((string) file_get_contents(__DIR__.'/../../examples/cv-studio.json'), flags: JSON_THROW_ON_ERROR);
         $sequence = Http::fakeSequence();
-        foreach (['"invented sentence"', '"professional-0-0","professional-0-1"'] as $ids) {
+        foreach (['"Soundings"' => AiRequestFailed::class, '"professional-0-0","professional-0-1"' => InvalidEdition::class] as $ids => $exception) {
             $sequence->push($this->reply('{"requirements":[],"preferred":[]}'))
                 ->push($this->reply('{"profile":"profile-0","projects":['.$ids.'],"employment":[],"font":11,"margin":43}'));
             try {
                 app(Runner::class)->run($doc);
                 self::fail('Invalid source selection accepted');
-            } catch (InvalidEdition $e) {
+            } catch (AiRequestFailed|InvalidEdition $e) {
+                self::assertInstanceOf($exception, $e);
+                self::assertStringNotContainsString('Soundings', $e->getMessage());
                 self::assertStringContainsString('project', $e->getMessage());
             }
         }
