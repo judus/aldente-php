@@ -12,7 +12,12 @@ final readonly class SemanticSearch implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'semantic_search', name: 'Semantic Search', category: 'AI', inputs: [new G\Input('index', EmbeddingIndex::class)], controls: [new UI\NumberInput('limit', 1, 128, 1, 5)], outputs: [G\JsonDocument::output('matches')]);
+        return G\NodeSchema::create(
+            id: 'semantic_search', name: 'Semantic Search', category: 'AI',
+            inputs: [new G\Input('index', EmbeddingIndex::class)],
+            controls: [new UI\NumberInput('limit', 1, 128, 1, 5)],
+            outputs: [G\JsonDocument::output('matches')],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

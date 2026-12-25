@@ -12,7 +12,11 @@ final readonly class FetchWebpage implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'fetch_webpage', name: 'Fetch Webpage', category: 'Documents', inputs: [], controls: [new UI\LineInput('url', '', connectable: true, maxLength: 2048)], outputs: [new G\Output('text', 'string')]);
+        return G\NodeSchema::create(
+            id: 'fetch_webpage', name: 'Fetch Webpage', category: 'Documents',
+            controls: [new UI\LineInput('url', '', connectable: true, maxLength: 2048)],
+            outputs: [new G\Output('text', 'string')],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

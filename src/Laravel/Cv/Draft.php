@@ -16,6 +16,12 @@ final readonly class Draft
 
     public function report(): string
     {
-        return JsonDocument::fromValue(['selection' => JsonDocument::parse($this->selection->key()), 'pages' => $this->approved?->pages, 'omittedVariants' => array_values(array_diff(array_keys($this->book->choices), $this->selection->projects)), 'passes' => count($this->attempts), 'recommendationsOnly' => $this->recommendations])->encode(true);
+        return JsonDocument::fromValue([
+            'selection' => JsonDocument::parse($this->selection->key()),
+            'pages' => $this->approved?->pages,
+            'omittedVariants' => array_values(array_diff(array_keys($this->book->choices), $this->selection->projects)),
+            'passes' => count($this->attempts),
+            'recommendationsOnly' => $this->recommendations,
+        ])->encode(true);
     }
 }

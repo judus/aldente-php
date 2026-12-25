@@ -199,7 +199,15 @@ final class Worker
             if ($stop) {
                 // A client that observes this revision must already be able to fetch the trace.
                 $this->publishTrace();
-                $changes += ['status' => 'paused', 'inspection' => json_encode($frame->inspect(), JSON_THROW_ON_ERROR)];
+                $inspection = $frame->inspect();
+                if ($review) {
+                    foreach ($this->displays as $display) {
+                        if ($display['preview']) {
+                            $inspection['previews'][$display['id']] = $display['value'];
+                        }
+                    }
+                }
+                $changes += ['status' => 'paused', 'inspection' => json_encode($inspection, JSON_THROW_ON_ERROR)];
             } else {
                 $changes['inspection'] = $frame->iteration ? json_encode(['iteration' => (object) $frame->iteration->progress()], JSON_THROW_ON_ERROR) : null;
             }

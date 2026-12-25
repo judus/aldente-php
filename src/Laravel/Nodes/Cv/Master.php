@@ -11,7 +11,11 @@ final readonly class Master implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'cv_master', name: 'CV · Source library', category: 'CV', inputs: [new G\Input('document', G\JsonDocument::class)], controls: [], outputs: [new G\Output('source', Cv\SourceBook::class)]);
+        return G\NodeSchema::create(
+            id: 'cv_master', name: 'CV · Source library', category: 'CV',
+            inputs: [new G\Input('document', G\JsonDocument::class)],
+            outputs: [new G\Output('source', Cv\SourceBook::class)],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

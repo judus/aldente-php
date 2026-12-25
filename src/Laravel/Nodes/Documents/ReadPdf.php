@@ -12,7 +12,11 @@ final readonly class ReadPdf implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'read_pdf', name: 'Read PDF', category: 'Documents', inputs: [], controls: [new UI\LineInput('path', '', connectable: true, maxLength: 2048)], outputs: [G\PdfDocument::output()]);
+        return G\NodeSchema::create(
+            id: 'read_pdf', name: 'Read PDF', category: 'Documents',
+            controls: [new UI\LineInput('path', '', connectable: true, maxLength: 2048)],
+            outputs: [G\PdfDocument::output()],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

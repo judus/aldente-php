@@ -12,7 +12,11 @@ final readonly class AiModel implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'ai_model', name: 'AI Model', category: 'AI', inputs: [], controls: [Profiles::Ai->dropdown('service')], outputs: [new G\Output('model', Model::class)]);
+        return G\NodeSchema::create(
+            id: 'ai_model', name: 'AI Model', category: 'AI',
+            controls: [Profiles::Ai->dropdown('service')],
+            outputs: [new G\Output('model', Model::class)],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

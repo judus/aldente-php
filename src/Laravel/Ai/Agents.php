@@ -55,12 +55,19 @@ final readonly class Agents
             }
             $tools[] = ['name' => $tool->name, 'arguments' => $tool->arguments, 'result' => $tool->result];
         }
-        $trace = JsonDocument::fromValue(['model' => $model->name,
+        $trace = JsonDocument::fromValue([
+            'model' => $model->name,
             'usage' => $response->usage,
             'estimatedMicroUsd' => $before === null ? null : $chat->budget->cost() - $before,
             'conversationTokens' => $chat->budget->tokens(),
             'conversationMicroUsd' => $chat->budget->cost(),
-            'instructions' => $instructions, 'prompt' => $prompt, 'attachments' => count($files), 'response' => $response->text, 'tools' => $tools, 'steps' => $response->steps->count()]);
+            'instructions' => $instructions,
+            'prompt' => $prompt,
+            'attachments' => count($files),
+            'response' => $response->text,
+            'tools' => $tools,
+            'steps' => $response->steps->count(),
+        ]);
 
         return new Turn($next, $response->text, $result, $response->usage->totalTokens(), $trace);
     }

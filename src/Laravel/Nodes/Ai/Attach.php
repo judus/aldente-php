@@ -12,7 +12,11 @@ final readonly class Attach implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'ai_vision', name: 'AI Vision · Attach', category: 'AI', inputs: [new G\Input('chat', Conversation::class), new G\Input('documents', Attachments::class)], controls: [], outputs: [new G\Output('conversation', Conversation::class)]);
+        return G\NodeSchema::create(
+            id: 'ai_vision', name: 'AI Vision · Attach', category: 'AI',
+            inputs: [new G\Input('chat', Conversation::class), new G\Input('documents', Attachments::class)],
+            outputs: [new G\Output('conversation', Conversation::class)],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

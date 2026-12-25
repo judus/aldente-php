@@ -13,7 +13,11 @@ final readonly class RenderProof implements G\NodeInterface
 
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'cv_proof', name: 'CV · Render proof', category: 'CV', inputs: [new G\Input('draft', Cv\Draft::class)], controls: [], outputs: [new G\Output('copy', Cv\ReviewCopy::class)]);
+        return G\NodeSchema::create(
+            id: 'cv_proof', name: 'CV · Render proof', category: 'CV',
+            inputs: [new G\Input('draft', Cv\Draft::class)],
+            outputs: [new G\Output('copy', Cv\ReviewCopy::class)],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

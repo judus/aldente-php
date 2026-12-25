@@ -17,7 +17,8 @@ final class Budget
 
     private int $spent = 0;
 
-    public function __construct(public readonly Model $model, private readonly int $tokenLimit, private readonly int $costLimit)
+    /** @param Closure():void $checkpoint */
+    public function __construct(public readonly Model $model, private readonly int $tokenLimit, private readonly int $costLimit, private readonly Closure $checkpoint)
     {
         if ($costLimit > 0 && $model->inputRate === null) {
             throw new AiRequestFailed('Set service rates before enabling a cost limit.');
@@ -37,6 +38,7 @@ final class Budget
     /** @param Closure(PendingStep): StepResult $next */
     public function handle(PendingStep $step, Closure $next): StepResult
     {
+        ($this->checkpoint)();
         if ($this->tokens >= $this->tokenLimit || ($this->costLimit > 0 && $this->spent >= $this->costLimit)) {
             throw new AiRequestFailed('Conversation budget exhausted.');
         }

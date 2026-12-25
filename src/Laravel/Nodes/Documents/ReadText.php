@@ -12,7 +12,11 @@ final readonly class ReadText implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'read_text', name: 'Read Text File', category: 'Documents', inputs: [], controls: [new UI\LineInput('path', '', connectable: true, maxLength: 2048)], outputs: [new G\Output('text', 'string')]);
+        return G\NodeSchema::create(
+            id: 'read_text', name: 'Read Text File', category: 'Documents',
+            controls: [new UI\LineInput('path', '', connectable: true, maxLength: 2048)],
+            outputs: [new G\Output('text', 'string')],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

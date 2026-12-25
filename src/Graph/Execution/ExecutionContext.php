@@ -20,8 +20,14 @@ final readonly class ExecutionContext implements ExecutionContextInterface
         private array $values,
         private array $connected,
         private array $routes = [],
-        private ?Iteration $iteration = null, private ?RunScope $scope = null,
+        private ?Iteration $iteration = null,
+        private ?RunScope $scope = null,
     ) {}
+
+    public function checkpoint(): void
+    {
+        $this->scope?->check();
+    }
 
     public function composition(string $reference): Composition
     {

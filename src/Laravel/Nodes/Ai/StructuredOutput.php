@@ -12,7 +12,11 @@ final readonly class StructuredOutput implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'structured_output', name: 'Structured Output', category: 'AI', inputs: [], controls: [new UI\TextInput('schema', '{"answer":"string"}', 'Required fields', maxLength: 4096)], outputs: [new G\Output('fields', 'string')]);
+        return G\NodeSchema::create(
+            id: 'structured_output', name: 'Structured Output', category: 'AI',
+            controls: [new UI\TextInput('schema', '{"answer":"string"}', 'Required fields', maxLength: 4096)],
+            outputs: [new G\Output('fields', 'string')],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

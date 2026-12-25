@@ -11,7 +11,19 @@ final readonly class RepeatUntil implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'repeat_until', name: 'Repeat Until', category: 'Flow', inputs: [new G\Input('initial', G\TypeVariable::T)], controls: [new UI\LineInput('composition', '', 'Composition name or ID'), new UI\NumberInput('limit', 1, 100, 1, 5, 'Maximum passes')], outputs: [new G\Output('result', G\TypeVariable::T), new G\Output('iterations', 'int'), G\JsonDocument::output('trace')]);
+        return G\NodeSchema::create(
+            id: 'repeat_until', name: 'Repeat Until', category: 'Flow',
+            inputs: [new G\Input('initial', G\TypeVariable::T)],
+            controls: [
+                new UI\LineInput('composition', '', 'Composition name or ID'),
+                new UI\NumberInput('limit', 1, 100, 1, 5, 'Maximum passes'),
+            ],
+            outputs: [
+                new G\Output('result', G\TypeVariable::T),
+                new G\Output('iterations', 'int'),
+                G\JsonDocument::output('trace'),
+            ],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

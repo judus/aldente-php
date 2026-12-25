@@ -11,7 +11,11 @@ final readonly class PdfPages implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'pdf_pages', name: 'PDF to Images', category: 'Documents', inputs: [new G\Input('pdf', G\PdfDocument::class)], controls: [], outputs: [new G\Output('attachments', Attachments::class)]);
+        return G\NodeSchema::create(
+            id: 'pdf_pages', name: 'PDF to Images', category: 'Documents',
+            inputs: [new G\Input('pdf', G\PdfDocument::class)],
+            outputs: [new G\Output('attachments', Attachments::class)],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

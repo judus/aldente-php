@@ -14,7 +14,16 @@ final readonly class Tool implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'agent_tool', name: 'Composition Tool', category: 'AI', inputs: [new G\Input('chat', Conversation::class)], controls: [new UI\LineInput('composition', '', 'Composition name or ID'), new UI\LineInput('name', 'lookup'), new UI\TextInput('description', '', maxLength: 1024)], outputs: [new G\Output('conversation', Conversation::class)]);
+        return G\NodeSchema::create(
+            id: 'agent_tool', name: 'Composition Tool', category: 'AI',
+            inputs: [new G\Input('chat', Conversation::class)],
+            controls: [
+                new UI\LineInput('composition', '', 'Composition name or ID'),
+                new UI\LineInput('name', 'lookup'),
+                new UI\TextInput('description', '', maxLength: 1024),
+            ],
+            outputs: [new G\Output('conversation', Conversation::class)],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

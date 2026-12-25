@@ -233,4 +233,21 @@ JSON, flags: JSON_THROW_ON_ERROR);
         }
         Http::assertSentCount(4);
     }
+
+    public function test_cancellation_prevents_a_follow_up_request(): void
+    {
+        Http::fakeSequence()->push($this->reply('first'));
+        $calls = 0;
+        try {
+            app(Runner::class)->run($this->graph(), checkpoint: static function () use (&$calls): void {
+                if (++$calls === 2) {
+                    throw new RunCancelled('Cancelled');
+                }
+            });
+            self::fail('Ignored cancellation');
+        } catch (RunCancelled $e) {
+            self::assertSame('Cancelled', $e->getMessage());
+        }
+        Http::assertSentCount(1);
+    }
 }

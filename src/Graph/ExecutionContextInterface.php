@@ -9,6 +9,9 @@ interface ExecutionContextInterface
     /** @return list<Route> */
     public function routes(): array;
 
+    /** Check for cancellation between long operations inside a node. */
+    public function checkpoint(): void;
+
     public function composition(string $reference): Execution\Composition;
 
     public function iteration(): ?Execution\Iteration;

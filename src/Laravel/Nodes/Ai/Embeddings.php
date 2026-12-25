@@ -19,7 +19,15 @@ final readonly class Embeddings implements G\NodeInterface
 
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'embeddings', name: 'Embeddings', category: 'AI', inputs: [new G\Input('model', Model::class), new G\Input('texts', G\JsonDocument::class)], controls: [new UI\LineInput('query', '', connectable: true, maxLength: 4096), new UI\NumberInput('dimensions', 1, 3072, 1, 1536)], outputs: [new G\Output('index', EmbeddingIndex::class), new G\Output('tokens', 'int')]);
+        return G\NodeSchema::create(
+            id: 'embeddings', name: 'Embeddings', category: 'AI',
+            inputs: [new G\Input('model', Model::class), new G\Input('texts', G\JsonDocument::class)],
+            controls: [
+                new UI\LineInput('query', '', connectable: true, maxLength: 4096),
+                new UI\NumberInput('dimensions', 1, 3072, 1, 1536),
+            ],
+            outputs: [new G\Output('index', EmbeddingIndex::class), new G\Output('tokens', 'int')],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

@@ -44,8 +44,16 @@ final class Sources
         return self::text((new HtmlConverter(['header_style' => 'atx', 'strip_tags' => true, 'remove_nodes' => 'script style noscript nav iframe svg form template']))->convert(self::text($html)));
     }
 
-    /** No proxy, credentials or redirects. Pin a public address for the lifetime of the transfer. */
     public static function fetch(string $url): string
+    {
+        $response = self::get($url);
+
+        return $response['mime'] === 'text/html' ? self::markdown($response['body']) : $response['body'];
+    }
+
+    /** @return array{mime:string,body:string}
+     * No proxy, credentials or redirects. Pin a public address for the lifetime of the transfer. */
+    public static function get(string $url): array
     {
         if (! function_exists('curl_init')) {
             throw new InvalidDocumentSource('Enable PHP cURL for web documents.');
@@ -66,7 +74,7 @@ final class Sources
             throw new InvalidDocumentSource('Could not start request.');
         }
         $body = '';
-        curl_setopt_array($handle, [
+        if (! curl_setopt_array($handle, [
             CURLOPT_RESOLVE => ["$host:443:$ip"], CURLOPT_PROXY => '', CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_WRITEFUNCTION => static function (\CurlHandle $request, string $part) use (&$body): int {
@@ -76,16 +84,19 @@ final class Sources
                 $body .= $part;
 
                 return strlen($part);
-            }]);
+            }, ])) {
+            throw new InvalidDocumentSource('Failed to configure HTTPS transport.');
+        }
         if (curl_exec($handle) !== true || curl_getinfo($handle, CURLINFO_HTTP_CODE) !== 200) {
             throw new InvalidDocumentSource('Fetch failed. Use a direct, public HTTP 200 response up to 2 MiB.');
         }
         $mime = curl_getinfo($handle, CURLINFO_CONTENT_TYPE);
 
-        return match (is_string($mime) ? strtolower(trim(explode(';', $mime)[0])) : '') {
-            'text/plain','application/json' => self::text($body),
-            'text/html' => self::markdown($body),
-            default => throw new InvalidDocumentSource('Expected HTML, JSON or plain text.')
-        };
+        $type = is_string($mime) ? strtolower(trim(explode(';', $mime)[0])) : '';
+        if (! in_array($type, ['text/plain', 'application/json', 'text/html'], true)) {
+            throw new InvalidDocumentSource('Expected HTML, JSON or plain text.');
+        }
+
+        return ['body' => self::text($body), 'mime' => $type];
     }
 }

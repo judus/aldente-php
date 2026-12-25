@@ -19,7 +19,8 @@ final class WorkflowNodes
     ];
 
     public const DOCUMENTS = [
-        Documents\ReadText::class, Documents\ReadPdf::class, Documents\PdfText::class, Documents\PdfPages::class,
+        Documents\ReadText::class, Documents\ReadImage::class, Documents\HttpGet::class,
+        Documents\ReadPdf::class, Documents\PdfText::class, Documents\PdfPages::class,
         Documents\PdfAttachment::class, Documents\Documents::class, Documents\FetchWebpage::class,
         Documents\HtmlToMarkdown::class, Documents\YamlDecode::class, Documents\YamlEncode::class,
     ];

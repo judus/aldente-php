@@ -15,7 +15,12 @@ final readonly class SelectReferences implements G\NodeInterface
 
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'cv_select', name: 'CV · Select references', category: 'CV', inputs: [new G\Input('chat', Conversation::class), new G\Input('source', Cv\SourceBook::class)], controls: [new UI\NumberInput('pages', 1, 8, 1, 2, 'Maximum pages')], outputs: [new G\Output('draft', Cv\Draft::class), G\JsonDocument::output('trace')]);
+        return G\NodeSchema::create(
+            id: 'cv_select', name: 'CV · Select references', category: 'CV',
+            inputs: [new G\Input('chat', Conversation::class), new G\Input('source', Cv\SourceBook::class)],
+            controls: [new UI\NumberInput('pages', 1, 8, 1, 2, 'Maximum pages')],
+            outputs: [new G\Output('draft', Cv\Draft::class), G\JsonDocument::output('trace')],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array

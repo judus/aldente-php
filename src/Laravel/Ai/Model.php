@@ -22,18 +22,18 @@ final readonly class Model
 
     public function __construct(public string $service)
     {
-        $p = Profiles::Ai->resolve($service);
-        if (! is_string($p['model'] ?? null) || trim($p['model']) === '') {
+        $profile = Profiles::Ai->resolve($service);
+        if (! is_string($profile['model'] ?? null) || trim($profile['model']) === '') {
             throw new AiRequestFailed('Configure the OpenAI key and model for the selected service on the server.');
         }
-        $this->name = $p['model'];
-        $embedding = $p['embedding_model'] ?? null;
+        $this->name = $profile['model'];
+        $embedding = $profile['embedding_model'] ?? null;
         if ($embedding !== null && (! is_string($embedding) || trim($embedding) === '')) {
             throw new AiRequestFailed('Configure a valid embedding model.');
         }
         $this->embedding = $embedding;
-        $this->inputRate = self::rate($p['input_micros'] ?? null);
-        $this->outputRate = self::rate($p['output_micros'] ?? null);
+        $this->inputRate = self::rate($profile['input_micros'] ?? null);
+        $this->outputRate = self::rate($profile['output_micros'] ?? null);
         if (($this->inputRate === null) !== ($this->outputRate === null)) {
             throw new AiRequestFailed('Set both input and output rates in micro-USD per thousand tokens.');
         }

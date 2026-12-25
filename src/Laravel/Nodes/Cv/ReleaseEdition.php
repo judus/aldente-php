@@ -13,7 +13,17 @@ final readonly class ReleaseEdition implements G\NodeInterface
 {
     public static function getSchema(): G\NodeSchema
     {
-        return G\NodeSchema::create(id: 'cv_release', name: 'CV · Reviewed edition', category: 'CV', inputs: [new G\Input('draft', Cv\Draft::class)], controls: [], outputs: [G\PdfDocument::output(), G\JsonDocument::output('document'), new G\Output('edition', \ArrayObject::class), new G\Output('report', 'string'), new G\Output('conversation', Conversation::class)]);
+        return G\NodeSchema::create(
+            id: 'cv_release', name: 'CV · Reviewed edition', category: 'CV',
+            inputs: [new G\Input('draft', Cv\Draft::class)],
+            outputs: [
+                G\PdfDocument::output(),
+                G\JsonDocument::output('document'),
+                new G\Output('edition', \ArrayObject::class),
+                new G\Output('report', 'string'),
+                new G\Output('conversation', Conversation::class),
+            ],
+        );
     }
 
     public function execute(G\ExecutionContextInterface $context): array
@@ -27,6 +37,12 @@ final readonly class ReleaseEdition implements G\NodeInterface
             throw new InvalidEdition('Expected a CV object.');
         }
 
-        return ['pdf' => $draft->approved->pdf, 'document' => $draft->selection->edition, 'edition' => new \ArrayObject($data), 'report' => $draft->report(), 'conversation' => $draft->conversation];
+        return [
+            'pdf' => $draft->approved->pdf,
+            'document' => $draft->selection->edition,
+            'edition' => new \ArrayObject($data),
+            'report' => $draft->report(),
+            'conversation' => $draft->conversation,
+        ];
     }
 }
