@@ -81,12 +81,17 @@ final class Sources
             throw new InvalidDocumentSource('Enable PHP cURL for web documents.');
         }
         ['host' => $host, 'ip' => $ip] = self::resolve($url, gethostbyname(...));
+        $version = curl_version()['version'] ?? null;
+        if (! is_string($version) || $version === '') {
+            throw new InvalidDocumentSource('Could not identify the installed cURL version.');
+        }
         $handle = curl_init($url);
         if (! $handle) {
             throw new InvalidDocumentSource('Could not start request.');
         }
         $body = '';
         if (! curl_setopt_array($handle, [
+            CURLOPT_USERAGENT => 'curl/'.$version,
             CURLOPT_RESOLVE => ["$host:443:$ip"], CURLOPT_PROXY => '', CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_WRITEFUNCTION => static function (\CurlHandle $request, string $part) use (&$body): int {
