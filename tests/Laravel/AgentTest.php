@@ -6,12 +6,16 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\AiServiceProvider;
 use Maduser\Aldente\Graph\Exceptions\WorkflowFailed;
+use Maduser\Aldente\Graph\Execution\Frame;
 use Maduser\Aldente\Graph\Execution\Runner;
-use Maduser\Aldente\Graph\Nodes\Flow\RepeatUntil;
+use Maduser\Aldente\Graph\JsonDocument;
 use Maduser\Aldente\Graph\Nodes\Text\ChangeCase;
+use Maduser\Aldente\Graph\PdfDocument;
+use Maduser\Aldente\Laravel\Ai\WorkflowNodes;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
 use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
-use Maduser\Aldente\Laravel\Nodes\Ai;
+use Maduser\Aldente\Laravel\Exceptions\InvalidEdition;
+use Maduser\Aldente\Laravel\Exceptions\RunCancelled;
 use Orchestra\Testbench\TestCase;
 
 final class AgentTest extends TestCase
@@ -26,7 +30,7 @@ final class AgentTest extends TestCase
         parent::setUp();
         Http::preventStrayRequests();
         Config::set('aldente.ai_services', ['test' => ['label' => 'Fake', 'model' => 'offline', 'key' => 'fake-key', 'input_micros' => 1000, 'output_micros' => 2000]]);
-        foreach ([Ai\AiModel::class, Ai\StartConversation::class, Ai\Agent::class] as $node) {
+        foreach ([...WorkflowNodes::AGENTS, ...WorkflowNodes::DOCUMENTS, ...WorkflowNodes::CV] as $node) {
             Config::push('aldente.nodes', $node);
         }
     }
@@ -88,7 +92,7 @@ JSON, flags: JSON_THROW_ON_ERROR);
 
     public function test_tool_is_authorized_before_dispatch_and_replayed_by_sdk(): void
     {
-        Config::push('aldente.nodes', Ai\Tool::class);
+
         $workflow = json_decode((string) file_get_contents(__DIR__.'/../../examples/agent-tool.json'), flags: JSON_THROW_ON_ERROR);
         $runner = app(Runner::class);
         try {
@@ -108,11 +112,74 @@ JSON, flags: JSON_THROW_ON_ERROR);
 
     public function test_repeat_until_carries_the_previous_result_and_fails_closed_on_limit(): void
     {
-        Config::push('aldente.nodes', RepeatUntil::class);
+
         $workflow = json_decode((string) file_get_contents(__DIR__.'/../../examples/repeat-until.json'), flags: JSON_THROW_ON_ERROR);
         $runner = app(Runner::class);
         self::assertSame(['aaa', 2], array_column($runner->run($workflow), 'value'));
         $this->expectException(WorkflowFailed::class);
         $runner->run($workflow, ['limit' => 1]);
+    }
+
+    public function test_cv_uses_exact_source_strings_and_never_applies_recommendations(): void
+    {
+        $doc = json_decode((string) file_get_contents(__DIR__.'/../../examples/cv-studio.json'), flags: JSON_THROW_ON_ERROR);
+        $plan = '{"profile":"profile-1","projects":["professional-0-0","professional-1-0","personal-1-0"],"employment":["job-0","job-1"],"font":11,"margin":43}';
+        $revised = str_replace(['professional-0-0', '"margin":43'], ['professional-0-1', '"margin":38'], $plan);
+        Http::fakeSequence()->push($this->reply('{"requirements":["Laravel"],"preferred":[]}'))
+            ->push($this->reply($plan))
+            ->push($this->reply('{"approve":false,"feedback":"Use the shorter Soundings description","recommendations":[]}'))
+            ->push($this->reply($revised))
+            ->push($this->reply('{"approve":true,"feedback":"Fits","recommendations":["Ask for metric XYZ"]}'));
+        $visited = [];
+        try {
+            app(Runner::class)->run($doc, [], static function (Frame $frame) use (&$visited): void {
+                if (! $frame->outputs) {
+                    return;
+                }
+                $visited[] = $frame->id;
+                $out = $frame->outputs;
+                if ($frame->id === 'proof') {
+                    self::assertSame(2, $out['iterations']);
+                }
+                if ($frame->id === 'release') {
+                    self::assertInstanceOf(JsonDocument::class, $out['document']);
+                    self::assertSame('I built a Laravel ingestion queue for buoy telemetry.', $out['document']->at('/projects/professional/0/description'));
+                    self::assertStringNotContainsString('XYZ', $out['document']->encode());
+                    self::assertStringNotContainsString('Harbour Light', $out['document']->encode());
+                    self::assertIsString($out['report']);
+                    self::assertStringContainsString('XYZ', $out['report']);
+                }
+                if ($frame->id === 'preview') {
+                    self::assertTrue($frame->inputs['pause']);
+                    self::assertInstanceOf(PdfDocument::class, $out['pdf']);
+                    self::assertGreaterThan(3000, strlen($out['pdf']->bytes));
+                    throw new RunCancelled('Stop at manual review');
+                }
+            });
+            self::fail('Expected manual review.');
+        } catch (RunCancelled $e) {
+            self::assertSame('Stop at manual review', $e->getMessage());
+        }
+        self::assertContains('report', $visited);
+        self::assertNotContains('save', $visited);
+        Http::assertSentCount(5);
+        Http::assertSent(static fn (Request $request): bool => str_contains($request->body(), 'input_file') && str_contains($request->body(), 'JVBER'));
+    }
+
+    public function test_model_cannot_supply_a_new_sentence_or_select_two_versions(): void
+    {
+        $doc = json_decode((string) file_get_contents(__DIR__.'/../../examples/cv-studio.json'), flags: JSON_THROW_ON_ERROR);
+        $sequence = Http::fakeSequence();
+        foreach (['"invented sentence"', '"professional-0-0","professional-0-1"'] as $ids) {
+            $sequence->push($this->reply('{"requirements":[],"preferred":[]}'))
+                ->push($this->reply('{"profile":"profile-0","projects":['.$ids.'],"employment":[],"font":11,"margin":43}'));
+            try {
+                app(Runner::class)->run($doc);
+                self::fail('Invalid source selection accepted');
+            } catch (InvalidEdition $e) {
+                self::assertStringContainsString('project', $e->getMessage());
+            }
+        }
+        Http::assertSentCount(4);
     }
 }
