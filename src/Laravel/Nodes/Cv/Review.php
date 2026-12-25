@@ -22,6 +22,6 @@ final readonly class Review implements G\NodeInterface
         $review = $this->editor->review($copy);
         $next = $this->editor->revise($copy, $review);
 
-        return ['next' => $next, 'done' => $next->approved !== null, 'report' => G\JsonDocument::fromValue(['pages' => $copy->proof->pages, 'selection' => $copy->draft->selection->key(), 'review' => $review->trace, 'next' => $next->selection->key()])->encode()];
+        return ['next' => $next, 'done' => $next->approved !== null, 'report' => G\JsonDocument::fromValue(['pages' => $copy->proof->pages, 'selection' => G\JsonDocument::parse($copy->draft->selection->key()), 'review' => $review->trace, 'revision' => $next->revisionTrace])->encode(true)];
     }
 }

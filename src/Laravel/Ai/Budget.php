@@ -24,6 +24,11 @@ final class Budget
         }
     }
 
+    public function tokens(): int
+    {
+        return $this->tokens;
+    }
+
     public function cost(): ?int
     {
         return $this->model->inputRate === null ? null : $this->spent;

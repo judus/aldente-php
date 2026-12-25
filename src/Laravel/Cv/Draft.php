@@ -12,7 +12,7 @@ final readonly class Draft
     /** @param list<string> $attempts
      * @param  list<string>  $recommendations
      */
-    public function __construct(public SourceBook $book, public Conversation $conversation, public Selection $selection, public int $target, public array $attempts = [], public ?Proof $approved = null, public array $recommendations = []) {}
+    public function __construct(public SourceBook $book, public Conversation $conversation, public Selection $selection, public int $target, public array $attempts = [], public ?Proof $approved = null, public array $recommendations = [], public ?JsonDocument $revisionTrace = null) {}
 
     public function report(): string
     {

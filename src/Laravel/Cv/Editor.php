@@ -61,6 +61,6 @@ final readonly class Editor
             throw new InvalidEdition('Editor repeated an unsuccessful layout. Review the source variants or page limit.');
         }
 
-        return new Draft($draft->book, $turn->conversation, $pick, $draft->target, $history);
+        return new Draft($draft->book, $turn->conversation, $pick, $draft->target, $history, revisionTrace: $turn->trace);
     }
 }

@@ -6,16 +6,21 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\AiServiceProvider;
 use Maduser\Aldente\Graph\Exceptions\WorkflowFailed;
+use Maduser\Aldente\Graph\Execution\ExecutionContext;
 use Maduser\Aldente\Graph\Execution\Frame;
 use Maduser\Aldente\Graph\Execution\Runner;
 use Maduser\Aldente\Graph\JsonDocument;
 use Maduser\Aldente\Graph\Nodes\Text\ChangeCase;
 use Maduser\Aldente\Graph\PdfDocument;
+use Maduser\Aldente\Laravel\Ai\Model;
 use Maduser\Aldente\Laravel\Ai\WorkflowNodes;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
 use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
 use Maduser\Aldente\Laravel\Exceptions\InvalidEdition;
 use Maduser\Aldente\Laravel\Exceptions\RunCancelled;
+use Maduser\Aldente\Laravel\Execution\InspectionTrace;
+use Maduser\Aldente\Laravel\Nodes\Ai\Embeddings;
+use Maduser\Aldente\Laravel\Nodes\Ai\SemanticSearch;
 use Orchestra\Testbench\TestCase;
 
 final class AgentTest extends TestCase
@@ -130,12 +135,15 @@ JSON, flags: JSON_THROW_ON_ERROR);
             ->push($this->reply('{"approve":false,"feedback":"Use the shorter Soundings description","recommendations":[]}'))
             ->push($this->reply($revised))
             ->push($this->reply('{"approve":true,"feedback":"Fits","recommendations":["Ask for metric XYZ"]}'));
+        Config::set('app.key', str_repeat('K', 32));
+        $capture = new InspectionTrace('cv-test');
         $visited = [];
         try {
-            app(Runner::class)->run($doc, [], static function (Frame $frame) use (&$visited): void {
+            app(Runner::class)->run($doc, [], static function (Frame $frame) use (&$visited, $capture): void {
                 if (! $frame->outputs) {
                     return;
                 }
+                $capture->record($frame);
                 $visited[] = $frame->id;
                 $out = $frame->outputs;
                 if ($frame->id === 'proof') {
@@ -160,6 +168,12 @@ JSON, flags: JSON_THROW_ON_ERROR);
         } catch (RunCancelled $e) {
             self::assertSame('Stop at manual review', $e->getMessage());
         }
+        $capture->publish();
+        $record = json_encode(InspectionTrace::read('cv-test'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        self::assertStringContainsString('Pass 2 · complete', $record);
+        self::assertStringContainsString('ConversationTokens', $record);
+        self::assertStringNotContainsString('fake-key', $record);
+        self::assertStringNotContainsString('JVBER', $record);
         self::assertContains('report', $visited);
         self::assertNotContains('save', $visited);
         Http::assertSentCount(5);
@@ -179,6 +193,43 @@ JSON, flags: JSON_THROW_ON_ERROR);
             } catch (InvalidEdition $e) {
                 self::assertStringContainsString('project', $e->getMessage());
             }
+        }
+        Http::assertSentCount(4);
+    }
+
+    public function test_embedding_search_preserves_exact_text_and_alignment(): void
+    {
+        Config::set('aldente.ai_services.test.embedding_model', 'fake-embedding');
+        Http::fakeSequence()->push(['data' => [
+            ['index' => 1, 'embedding' => [0.0, 1.0]],
+            ['index' => 2, 'embedding' => [1.0, 0.0]],
+            ['index' => 0, 'embedding' => [1.0, 0.0]],
+        ], 'usage' => ['prompt_tokens' => 9]]);
+        $context = new ExecutionContext('embed', ['model' => new Model('test'), 'query' => 'sea', 'dimensions' => 2, 'texts' => JsonDocument::fromValue(['Sky', 'Ocean'])], []);
+        $index = app(Embeddings::class)->execute($context);
+        self::assertSame(9, $index['tokens']);
+        $result = (new SemanticSearch)->execute(new ExecutionContext('search', ['index' => $index['index'], 'limit' => 1], []));
+        self::assertInstanceOf(JsonDocument::class, $result['matches']);
+        self::assertSame('Ocean', $result['matches']->at('/0/text'));
+        self::assertSame(1, $result['matches']->at('/0/index'));
+    }
+
+    public function test_approval_cannot_override_page_limit(): void
+    {
+        $doc = json_decode((string) file_get_contents(__DIR__.'/../../examples/cv-studio.json'), flags: JSON_THROW_ON_ERROR);
+        $plan = '{"profile":"profile-0","projects":["professional-0-0"],"employment":[],"font":11,"margin":43}';
+        Http::fakeSequence()->push($this->reply('{"requirements":[],"preferred":[]}'))
+            ->push($this->reply($plan))
+            ->push($this->reply('{"approve":true,"feedback":"Fits","recommendations":[]}'))
+            ->push($this->reply($plan));
+        $master = JsonDocument::fromValue($doc)->at('/root/nodes/0/values/text');
+        self::assertIsString($master);
+        $tooLong = str_replace('I replaced spreadsheet imports', str_repeat('A long entry. ', 500), $master);
+        try {
+            app(Runner::class)->run($doc, ['masterYaml' => $tooLong]);
+            self::fail('Oversized proof passed');
+        } catch (InvalidEdition $error) {
+            self::assertStringContainsString('repeated', $error->getMessage());
         }
         Http::assertSentCount(4);
     }

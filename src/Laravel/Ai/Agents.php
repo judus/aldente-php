@@ -24,6 +24,7 @@ final readonly class Agents
         }
         $model = $chat->budget->model;
         $provider = $model->provider($this->manager);
+        $before = $chat->budget->cost();
         $files = $chat->attachments->files ?? [];
         $args = [$instructions, $chat->messages, array_values($chat->tools)];
         if ($fields->types) {
@@ -45,7 +46,7 @@ final readonly class Agents
         if ($fields->types) {
             $fields->validate($result);
         }
-        $messages = [...$chat->messages, new UserMessage($prompt, $files), ...array_values($response->messages->all())];
+        $messages = [...$chat->messages, new UserMessage($prompt), ...array_values($response->messages->all())];
         $next = new Conversation($chat->budget, $messages);
         $tools = [];
         foreach ($response->toolResults as $tool) {
@@ -54,7 +55,12 @@ final readonly class Agents
             }
             $tools[] = ['name' => $tool->name, 'arguments' => $tool->arguments, 'result' => $tool->result];
         }
-        $trace = JsonDocument::fromValue(['model' => $model->name, 'instructions' => $instructions, 'prompt' => $prompt, 'attachments' => count($files), 'response' => $response->text, 'tools' => $tools, 'steps' => $response->steps->count(), 'usage' => $response->usage, 'conversationMicroUsd' => $chat->budget->cost()]);
+        $trace = JsonDocument::fromValue(['model' => $model->name,
+            'usage' => $response->usage,
+            'estimatedMicroUsd' => $before === null ? null : $chat->budget->cost() - $before,
+            'conversationTokens' => $chat->budget->tokens(),
+            'conversationMicroUsd' => $chat->budget->cost(),
+            'instructions' => $instructions, 'prompt' => $prompt, 'attachments' => count($files), 'response' => $response->text, 'tools' => $tools, 'steps' => $response->steps->count()]);
 
         return new Turn($next, $response->text, $result, $response->usage->totalTokens(), $trace);
     }
