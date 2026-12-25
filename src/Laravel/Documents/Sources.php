@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maduser\Aldente\Laravel\Documents;
 
+use Closure;
 use Illuminate\Support\Facades\Config;
 use League\HTMLToMarkdown\HtmlConverter;
 use Maduser\Aldente\Laravel\Exceptions\InvalidDocumentSource;
@@ -51,6 +52,27 @@ final class Sources
         return $response['mime'] === 'text/html' ? self::markdown($response['body']) : $response['body'];
     }
 
+    /**
+     * @param  Closure(string):string  $lookup
+     * @return array{host:string,ip:string}
+     */
+    public static function resolve(string $url, Closure $lookup): array
+    {
+        if (! preg_match('~\Ahttps://([a-z0-9][a-z0-9.-]*[a-z0-9])(?:[/?][^\s\\\\#]*)?\z~iD', $url, $match) || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            throw new InvalidDocumentSource('Use a direct HTTPS URL without credentials, a custom port or a fragment.');
+        }
+        $host = strtolower($match[1]);
+        if (filter_var($host, FILTER_VALIDATE_IP) || ! preg_match('/\.[a-z]{2,}$/D', $host)) {
+            throw new InvalidDocumentSource('Use an HTTPS URL with a DNS hostname.');
+        }
+        $ip = $lookup($host);
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE)) {
+            throw new InvalidDocumentSource('The hostname must resolve to a public IPv4 address.');
+        }
+
+        return ['host' => $host, 'ip' => $ip];
+    }
+
     /** @return array{mime:string,body:string}
      * No proxy, credentials or redirects. Pin a public address for the lifetime of the transfer. */
     public static function get(string $url): array
@@ -58,17 +80,7 @@ final class Sources
         if (! function_exists('curl_init')) {
             throw new InvalidDocumentSource('Enable PHP cURL for web documents.');
         }
-        if (! preg_match('~\Ahttps://([a-z0-9][a-z0-9.-]*[a-z0-9])(?:[/?][^\s\\\\#]*)?\z~D', $url, $match) || ! filter_var($url, FILTER_VALIDATE_URL) || ! in_array($match[1], Config::array('aldente.web_hosts', []), true)) {
-            throw new InvalidDocumentSource('Use a direct HTTPS URL from aldente.web_hosts.');
-        }
-        $host = $match[1];
-        if (filter_var($host, FILTER_VALIDATE_IP) || ! preg_match('/\.[a-z]{2,}$/D', $host)) {
-            throw new InvalidDocumentSource('Choose an approved DNS hostname.');
-        }
-        $ip = gethostbyname($host);
-        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE)) {
-            throw new InvalidDocumentSource('The approved host must resolve to a public IPv4 address.');
-        }
+        ['host' => $host, 'ip' => $ip] = self::resolve($url, gethostbyname(...));
         $handle = curl_init($url);
         if (! $handle) {
             throw new InvalidDocumentSource('Could not start request.');

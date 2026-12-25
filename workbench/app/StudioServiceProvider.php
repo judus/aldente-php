@@ -46,7 +46,6 @@ final class StudioServiceProvider extends ServiceProvider
                 'aldente.source_directory' => config('studio.nodes'),
                 'aldente.databases' => config('studio.databases'),
                 'aldente.document_root' => storage_path('app/documents'),
-                'aldente.web_hosts' => config('studio.web_hosts'),
                 'aldente.tool_nodes' => [ChangeCase::class],
                 'aldente.ai_services' => config('studio.ai_services'),
             ]);

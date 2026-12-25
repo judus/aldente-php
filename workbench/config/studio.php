@@ -1,12 +1,6 @@
 <?php
 
 declare(strict_types=1);
-use Maduser\Aldente\Studio\Exceptions\SetupException;
-
-$hosts = env('ALDENTE_WEB_HOSTS', '');
-if (! is_string($hosts)) {
-    throw new SetupException('Set ALDENTE_WEB_HOSTS to comma-separated DNS names.');
-}
 
 return [
     'nodes' => env('ALDENTE_NODE_DIRECTORY', base_path('nodes')),
@@ -17,7 +11,6 @@ return [
             'writable' => true,
         ],
     ],
-    'web_hosts' => array_values(array_filter(array_map('trim', explode(',', $hosts)))),
     'ai_services' => [
         'openai' => [
             'label' => 'OpenAI',
