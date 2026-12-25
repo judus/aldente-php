@@ -27,6 +27,10 @@ Open the node library or press Ctrl / Cmd K. Add Text and release its output cab
 
 Use `php artisan vendor:publish --tag=aldente-config` and `php artisan aldente:make-node MyOperation` to extend the registry in this host. See the package README for the authoring contract. Register classes in config/aldente.php, rebuild any configuration cache and reload Studio.
 
+## Agent workflows
+
+Import the [three example workflows](../examples/README.md) to try Repeat Until, Laravel AI composition tools and reviewed CV generation.
+
 ## Query data and request AI text
 
 Studio reads named connections from `config/studio.php`. Each workflow selects an alias in a dropdown. Only the label and alias are published in the node catalog. Use a stable alias when rotating credentials. Changes apply after rebuilding any Laravel configuration cache and reloading Studio.

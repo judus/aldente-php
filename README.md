@@ -2,6 +2,8 @@
 
 `maduser/aldente-php` supplies the workflow runtime, standard nodes, Laravel integration and MCP server. Use Laravel 13 with PHP 8.3+ and session authentication. The optional editor is built separately from [aldente-app](https://github.com/judus/aldente-app).
 
+See [Agent workflows](examples/README.md) for the optional Laravel AI SDK nodes, composition tools, bounded revision loops and source-only CV Studio.
+
 ## Install from Packagist
 
 ```sh
