@@ -2,7 +2,7 @@
     "name": "maduser/aldente-workbench",
     "description": "AlDente Studio",
     "type": "project",
-    "license": "proprietary",
+    "license": "MIT",
     "require": {
         "php": "^8.3",
         "ext-sqlite3": "*",

@@ -2199,7 +2199,7 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "fc81e57d0bf6eacbabfea97118170c04cfc98a01"
+                "reference": "cdbf6784cf1c5e5c00a83c4be03820c6aa7211b9"
             },
             "require": {
                 "ext-mbstring": "*",
@@ -2258,7 +2258,7 @@
                 ]
             },
             "license": [
-                "proprietary"
+                "MIT"
             ],
             "description": "AlDente visual workflow runtime and Laravel integration",
             "homepage": "https://github.com/judus/aldente-php",
