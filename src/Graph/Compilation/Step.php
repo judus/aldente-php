@@ -29,9 +29,19 @@ final class Step
     /** @var list<G\Route> */
     public readonly array $routes;
 
+    /** @var array<string,true> Inputs supplied by missing nodes during storage validation. */
+    private array $unavailable = [];
+
+    private bool $unresolvedType = false;
+
     private ?string $inferred = null;
 
     private ?string $returned = null;
+
+    public function unavailableInput(string $key): void
+    {
+        $this->unavailable[$key] = true;
+    }
 
     public function isLoop(): bool
     {
@@ -51,7 +61,15 @@ final class Step
     /** @param array<string,Step> $steps */
     public function resolveReturn(array $steps): void
     {
+        if (isset($this->unavailable['return'])) {
+            $this->unresolvedType = true;
+
+            return;
+        }
         $source = $this->sources['return'] ?? null;
+        if ($source && $steps[$source->id]->unresolvedType) {
+            $this->unresolvedType = true;
+        }
         $this->returned = $source ? $steps[$source->id]->type($source->type) : $this->type(G\TypeVariable::T->value);
     }
 
@@ -115,10 +133,18 @@ final class Step
             $generic = $generic || $variable !== null;
             $source = $this->sources[$key] ?? null;
             if (! $source) {
+                if ($variable && isset($this->unavailable[$key])) {
+                    $this->unresolvedType = true;
+                }
+
                 continue;
             }
             $signal = $steps[$source->id]->type($source->type);
             if (str_contains($signal, '$')) {
+                if ($variable && $steps[$source->id]->unresolvedType) {
+                    $this->unresolvedType = true;
+                }
+
                 continue;
             }
             if ($variable === G\TypeVariable::Nested) {
@@ -138,6 +164,11 @@ final class Step
             } elseif (! in_array($input->type, $targets, true)) {
                 throw new G\Exceptions\IncompatibleSocket($source->id.'.'.$source->key, $id.'.'.$key, $signal, $input->type);
             }
+        }
+        // An explicit object/interface choice may depend entirely on a missing
+        // producer. Keep the saved choice opaque until its catalog is available.
+        if ($common === null && $this->unresolvedType) {
+            return;
         }
         if ($this->asType !== null) {
             if (! $generic || ! in_array($this->asType, $common ?? Signal::SCALARS, true)) {

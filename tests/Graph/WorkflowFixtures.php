@@ -20,7 +20,7 @@ trait WorkflowFixtures
      * @param  list<stdClass>  $cables
      * @param  list<object>  $definitions
      * @param  list<object>  $outputs
-     * @return object{root:object{nodes:list<stdClass>,cables:list<stdClass>}&stdClass,interface:object{outputs:list<object>}&stdClass}&stdClass
+     * @return object{definitions:list<object>,root:object{nodes:list<stdClass>,cables:list<stdClass>}&stdClass,interface:object{inputs:list<object>,parameters:list<object>,outputs:list<object>}&stdClass}&stdClass
      */
     private function doc(array $nodes, array $cables = [], array $definitions = [], array $outputs = []): stdClass
     {

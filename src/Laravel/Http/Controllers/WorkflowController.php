@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Maduser\Aldente\Graph\Compilation\Compiler;
+use Maduser\Aldente\Graph\Exceptions\InvalidGraph;
 use Maduser\Aldente\Laravel\Workspace\WorkspaceValidator;
 
 final readonly class WorkflowController
@@ -58,7 +59,11 @@ final readonly class WorkflowController
     {
         $file = $this->saved($request, $workflow);
 
-        return response()->json(['id' => $file->id, 'name' => $file->name] + $compiler->compile($file->saved)->schema());
+        try {
+            return response()->json(['id' => $file->id, 'name' => $file->name] + $compiler->compile($file->saved)->schema());
+        } catch (InvalidGraph $error) {
+            return response()->json(['message' => $error->getMessage()], 422);
+        }
     }
 
     public function key(Request $request, string $workflow): JsonResponse

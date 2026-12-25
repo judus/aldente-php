@@ -70,10 +70,10 @@ final readonly class WorkspaceValidator
                 throw new InvalidWorkspace('Closed draft');
             }
             if ($file->draft) {
-                $this->compiler->compile($file->draft);
+                $this->compiler->validateForStorage($file->draft);
             }
             if ($file->saved) {
-                $this->compiler->compile($file->saved);
+                $this->compiler->validateForStorage($file->saved);
             }
         }
         if (array_diff($space->open, array_keys($ids)) || ! in_array($space->active, $space->open, true)) {
@@ -89,7 +89,7 @@ final readonly class WorkspaceValidator
                 throw new InvalidWorkspace('Cannot overwrite publications');
             }
             $bundle = $release->bundle;
-            $this->compiler->compile($bundle);
+            $this->compiler->validateForStorage($bundle);
             $definitions = array_column($bundle->definitions, null, 'id');
             $entry = $definitions[$release->entry] ?? null;
             $link = $entry->publication ?? null;

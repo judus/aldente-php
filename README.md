@@ -67,6 +67,8 @@ All paths are relative to the configured prefix. The web middleware group handle
 - PUT /workspace stores active, open, files and releases in one atomic replace. Send the previous revision in X-Aldente-Revision after creation. HTTP 409 indicates stale state. Reload after exporting pending edits. Published versions are append-only.
 - POST /runs queues a Studio snapshot. Send workflow UUID, name, document and optionally inputs, copies (1–20), next, breakpoints and exceptions. Invalid or incomplete graphs return HTTP 422. GET /runs lists active runs and recent history. Select a run by UUID to inspect or control it.
 
+An editable workflow may reference unavailable node types. Studio preserves their settings, connections and composition bindings. Install the matching implementations in the project and reload Studio. Schema requests and runs return HTTP 422 until every implementation is available.
+
 A private workspace stores current saved documents, recoverable drafts, open tabs and composition versions. The workspace payload is bounded at 4 MiB and individual workflows at 256 KiB. Explicit saves replace the prior saved document. Each queued run has its own immutable graph and input snapshot. Its node implementations are loaded when a worker starts that run. PHP source editing is configured separately.
 
 ## Source map
