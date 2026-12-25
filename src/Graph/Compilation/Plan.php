@@ -71,28 +71,7 @@ final readonly class Plan
             }
         }
         $this->boundaries = $boundaries;
-        $inputs = [];
-        $used = [];
-        foreach (['inputs', 'parameters', 'outputs'] as $side) {
-            foreach ($ports[$side] ?? [] as $name => $slot) {
-                if (! preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/D', (string) $name)) {
-                    throw new InvalidGraph('Use a public name beginning with a letter, followed by letters, digits or underscores');
-                }
-                if ($side === 'outputs') {
-                    if ($slot->key === 'onError') {
-                        throw new InvalidGraph('Route onError through a handler before publishing a result');
-                    }
-
-                    continue;
-                }
-                if (isset($inputs[$name]) || isset($used[$slot->id][$slot->key]) || isset($steps[$slot->id]->sources[$slot->key])) {
-                    throw new InvalidGraph("Duplicate or connected workflow input $name");
-                }
-                $used[$slot->id][$slot->key] = true;
-                $inputs[$name] = $slot;
-            }
-        }
-        $this->inputs = $inputs;
+        $this->inputs = ($ports['inputs'] ?? []) + ($ports['parameters'] ?? []);
         $this->outputs = $ports['outputs'] ?? [];
     }
 

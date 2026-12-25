@@ -38,6 +38,9 @@ final class Compiler
     /** @var array<string,true> */
     private array $reached = [];
 
+    /** @var array<string,array<string,true>> Includes wires with an unavailable endpoint. */
+    private array $connected = [];
+
     private int $count = 0;
 
     public function __construct(private readonly Registry $registry)
@@ -67,6 +70,19 @@ final class Compiler
      */
     public function compile(mixed $doc): Plan
     {
+        return $this->build($doc, false);
+    }
+
+    /** Storage may preserve unresolved references. Never expose a partial plan to a caller.
+     * @phpstan-assert Workflow $doc
+     */
+    public function validateForStorage(mixed $doc): void
+    {
+        $this->build($doc, true);
+    }
+
+    private function build(mixed $doc, bool $editing): Plan
+    {
         $this->validate($doc);
         $this->validateAppearance($doc->root);
         foreach ($doc->definitions as $definition) {
@@ -79,16 +95,43 @@ final class Compiler
             }
             $this->definitions[$d->id] = $d;
         }
-        $ports = $this->start($doc->root, $doc->interface ?? null);
+        $ports = $this->start($doc->root, $doc->interface ?? null, $editing);
+        $this->validateInterface($ports);
         $root = $this->steps;
         foreach ($this->definitions as $d) {
             if (! isset($this->reached[$d->id])) {
-                $this->start($d->graph, $d);
+                $this->start($d->graph, $d, $editing);
                 new Plan($this->steps, []);
             }
         }
 
-        return new Plan($root, $ports);
+        return new Plan($root, $editing ? [] : $ports);
+    }
+
+    /** @param Ports $ports */
+    private function validateInterface(array $ports): void
+    {
+        $inputs = [];
+        $used = [];
+        foreach (['inputs', 'parameters', 'outputs'] as $side) {
+            foreach ($ports[$side] ?? [] as $name => $slot) {
+                if (! preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/D', (string) $name)) {
+                    throw new InvalidGraph('Use a public name beginning with a letter, followed by letters, digits or underscores');
+                }
+                if ($side === 'outputs') {
+                    if ($slot->key === 'onError') {
+                        throw new InvalidGraph('Route onError through a handler before publishing a result');
+                    }
+
+                    continue;
+                }
+                if (isset($inputs[$name]) || isset($used[$slot->id][$slot->key]) || isset($this->connected[$slot->id][$slot->key])) {
+                    throw new InvalidGraph("Duplicate or connected workflow input $name");
+                }
+                $used[$slot->id][$slot->key] = true;
+                $inputs[$name] = $slot;
+            }
+        }
     }
 
     /** @param Scene $graph */
@@ -114,12 +157,12 @@ final class Compiler
     /** @param Scene $graph
      * @param Definition|Contract|null $owner
      * @return Ports */
-    private function start(stdClass $graph, ?stdClass $owner = null): array
+    private function start(stdClass $graph, ?stdClass $owner, bool $editing): array
     {
-        $this->steps = [];
+        $this->steps = $this->connected = [];
         $this->count = 0;
 
-        return $this->expand($graph, '', [], $owner);
+        return $this->expand($graph, '', [], $owner, $editing);
     }
 
     /** @param Block $block
@@ -141,11 +184,28 @@ final class Compiler
         return $ports;
     }
 
+    /**
+     * Only a missing leaf may accept opaque port names. Enforce the declared
+     * boundaries of compositions and installed nodes even in incomplete files.
+     *
+     * @param  array<array-key,Ports|string>  $children
+     * @param  object{node:string,port:string}  $endpoint
+     */
+    private function slot(array $children, string $side, object $endpoint): Slot
+    {
+        $child = $children[$endpoint->node] ?? null;
+        if (is_string($child)) {
+            return new Slot($child, $endpoint->port, '$T');
+        }
+
+        return $child[$side][$endpoint->port] ?? throw new InvalidGraph("Unknown $side port {$endpoint->node}.{$endpoint->port}");
+    }
+
     /** @param Scene $graph
      * @param (Definition|Contract)|null $owner
      * @param array<string,true> $stack
      * @return Ports */
-    private function expand(stdClass $graph, string $prefix, array $stack, ?stdClass $owner = null): array
+    private function expand(stdClass $graph, string $prefix, array $stack, ?stdClass $owner, bool $editing): array
     {
         $children = [];
         $edges = [];
@@ -166,37 +226,53 @@ final class Compiler
                 if ($this->steps[$id]->isLoop()) {
                     $edges[$n->id][] = $n->id.'#done';
                 }
+            } elseif (! isset($this->definitions[$n->type])) {
+                if (! $editing) {
+                    throw new InvalidGraph("Missing node implementation: $n->type. Install the node before running this workflow.");
+                }
+                $children[$n->id] = $id;
+
+                continue;
             } else {
                 if (isset($n->onError) || isset($n->asType) || isset($n->routes)) {
                     throw new InvalidGraph('Unexpected composition settings');
                 }
-                $d = $this->definitions[$n->type] ?? throw new InvalidGraph("Unknown node type $n->type");
-                $ports = $this->expand($d->graph, $id.'/', $stack, $d);
+                $d = $this->definitions[$n->type];
+                $ports = $this->expand($d->graph, $id.'/', $stack, $d, $editing);
             }
             foreach (get_object_vars($n->values) as $key => $value) {
                 $slot = $ports['parameters'][$key] ?? throw new InvalidControl($id, (string) $key, 'Unknown');
+                if (! isset($this->steps[$slot->id])) {
+                    continue;
+                }
                 $step = $this->steps[$slot->id];
                 $step->values[$slot->key] = $step->operation->schema->controls[$slot->key]->read($value, $slot->id);
             }
             $children[$n->id] = $ports;
         }
         foreach ($graph->cables as $c) {
-            $a = $children[$c->from->node]['outputs'][$c->from->port] ?? throw new InvalidGraph("Unknown output {$c->from->node}.{$c->from->port}");
-            $b = $children[$c->to->node]['inputs'][$c->to->port] ?? throw new InvalidGraph("Unknown input {$c->to->node}.{$c->to->port}");
-            $step = $this->steps[$b->id];
-            if (isset($step->sources[$b->key])) {
+            $a = $this->slot($children, 'outputs', $c->from);
+            $b = $this->slot($children, 'inputs', $c->to);
+            $source = $this->steps[$a->id] ?? null;
+            $step = $this->steps[$b->id] ?? null;
+            if (isset($this->connected[$b->id][$b->key])) {
                 throw new InvalidGraph("Already connected input {$b->id}.{$b->key}");
             }
-            $step->sources[$b->key] = $a;
-            if ($a->key === 'onError') {
-                $this->steps[$a->id]->errorConsumers++;
+            $this->connected[$b->id][$b->key] = true;
+            if (! $source) {
+                $step?->unavailableInput($b->key);
+            } elseif ($step) {
+                $step->sources[$b->key] = $a;
+                if ($a->key === 'onError') {
+                    $source->errorConsumers++;
+                }
             }
             $from = $c->from->node;
             $to = $c->to->node;
-            if ($a->id === $prefix.$from && $this->steps[$a->id]->isCompletion($a->key)) {
+            if ($a->id === $prefix.$from && $source?->isCompletion($a->key)) {
                 $from .= '#done';
             }
-            if ($step->isReturn($b->key)) {
+            if ($step?->isReturn($b->key)) {
                 $to .= '#done';
             }
             $edges[$from][] = $to;
@@ -212,11 +288,11 @@ final class Compiler
                 $used = [];
                 foreach ($bindings as $binding) {
                     $target = $binding->target;
-                    $slot = $children[$target->node][$side][$target->port] ?? throw new InvalidGraph('Unknown public binding');
-                    if ($side === 'inputs' && $this->steps[$slot->id]->isReturn($slot->key)) {
+                    $slot = $this->slot($children, $side, $target);
+                    if ($side === 'inputs' && ($this->steps[$slot->id] ?? null)?->isReturn($slot->key)) {
                         throw new InvalidGraph('Return must be connected inside the loop');
                     }
-                    if (isset($used[$slot->id][$slot->key]) || isset($public[$side][$binding->id]) || ($side === 'inputs' && isset($this->steps[$slot->id]->sources[$slot->key]))) {
+                    if (isset($used[$slot->id][$slot->key]) || isset($public[$side][$binding->id]) || ($side === 'inputs' && isset($this->connected[$slot->id][$slot->key]))) {
                         throw new InvalidGraph('Duplicate or occupied binding');
                     }
                     $public[$side][$binding->id] = $slot;

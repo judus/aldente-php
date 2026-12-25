@@ -191,6 +191,8 @@ final class SchemaTest extends TestCase
         $doc = $this->doc([$this->block('people', 'people_v1'), $this->block('route', 'branch'), $join, $this->block('sink', 'inspect_v1')], [
             $this->wire('people', 'route', 'item', 'person'), $this->wire('route', 'join', 'a', 'yes'), $this->wire('route', 'join', 'b', 'no'), $this->wire('join', 'sink', 'user'),
         ], [$router], [$this->binding('user', 'join', 'result')]);
+        $incomplete = new Compiler(new Registry([Graph\Nodes\Flow\IfElse::class, Graph\Nodes\Flow\Merge::class, InspectorNode::class]));
+        $incomplete->validateForStorage($doc);
         self::assertSame(User::class, $compiler->compile($doc)->schema()['outputs'][0]['type'] ?? null);
         $runner->run($doc);
         self::assertSame(People::$created, InspectorNode::$received);

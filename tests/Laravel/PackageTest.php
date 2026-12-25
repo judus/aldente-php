@@ -472,11 +472,50 @@ final class PackageTest extends TestCase
         $this->asUser(1);
         $headers = ['X-Aldente-Revision' => $revision];
         $bad = $data;
-        $bad['files'][0]['saved'] = $this->graph('unregistered_v1');
+        $invalid = $this->graph();
+        $invalid['root']['nodes'][0]['values'] = (object) ['name' => 123];
+        $bad['files'][0]['saved'] = $invalid;
         $this->putJson($path, $bad, $headers)->assertStatus(422);
         $this->getJson($path)->assertJsonPath('revision', $revision)->assertJsonPath('workspace.files.0.saved.root.nodes.0.values.name', '  AlDente  ');
         $this->putJson($path, $data, $headers)->assertOk();
         $this->putJson($path, $data, $headers)->assertConflict();
+    }
+
+    public function test_incomplete_files_keep_wiring_and_overrides_but_cannot_enter_the_queue(): void
+    {
+        $this->asUser(1);
+        $base = '/internal/flows';
+        $space = $this->space();
+        $id = $space['active'];
+        $doc = $this->graph();
+        $bind = static fn (string $name, string $node, string $port): array => ['id' => $name, 'target' => compact('node', 'port')];
+        $doc['definitions'][] = [
+            'id' => 'custom', 'name' => 'Custom', 'graph' => $this->graph('unregistered_v1')['root'],
+            'inputs' => [$bind('in', 'a', 'input')], 'outputs' => [$bind('out', 'a', 'result')], 'parameters' => [$bind('who', 'a', 'name')],
+        ];
+        $doc['root']['nodes'][] = ['id' => 'b', 'type' => 'custom', 'position' => ['x' => 320, 'y' => 0], 'values' => (object) ['who' => 'Ada']];
+        $doc['root']['cables'][] = ['from' => ['node' => 'a', 'port' => 'result'], 'to' => ['node' => 'b', 'port' => 'in']];
+        $doc['interface'] = ['inputs' => [], 'parameters' => [], 'outputs' => [$bind('answer', 'b', 'out')]];
+        $space['files'][0]['saved'] = $space['files'][0]['draft'] = $doc;
+        $revision = $this->putJson("$base/workspace", $space)->assertOk()->json('revision');
+        $this->getJson("$base/workspace")->assertJsonPath('workspace.files.0.draft.root.nodes.1.values.who', 'Ada')
+            ->assertJsonPath('workspace.files.0.saved.root.cables.0.to.port', 'in');
+        $this->postJson("$base/runs", ['workflow' => $id, 'name' => 'Test', 'document' => $doc])->assertUnprocessable();
+        Gate::define('aldente.issueKey', fn () => true);
+        $token = $this->postJson("$base/workflows/$id/key")->assertCreated()->json('token');
+        self::assertIsString($token);
+        $headers = ['Authorization' => 'Bearer '.$token];
+        $this->getJson("$base/api/workflows/$id/schema", $headers)->assertUnprocessable();
+        $this->postJson("$base/api/workflows/$id/runs", ['inputs' => ['who' => 'Ada']], $headers)->assertUnprocessable();
+        $this->assertDatabaseCount('aldente_runs', 0);
+
+        $invalid = $doc;
+        $invalid['root']['cables'][] = $doc['root']['cables'][0];
+        $space['files'][0]['draft'] = $invalid;
+        $this->putJson("$base/workspace", $space, ['X-Aldente-Revision' => $revision])->assertUnprocessable();
+        $doc['root']['cables'][0]['from'] = ['node' => 'a', 'port' => 'bad'];
+        $space['files'][0]['draft'] = $doc;
+        $this->putJson("$base/workspace", $space, ['X-Aldente-Revision' => $revision])->assertUnprocessable();
     }
 
     public function test_corrupt_persisted_workspace_is_not_an_invalid_client_request(): void
