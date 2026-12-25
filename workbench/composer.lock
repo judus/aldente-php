@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b80ed05bbe49592baec8009a6203c885",
+    "content-hash": "19fd45700edf4acda85acecba1c6b5ce",
     "packages": [
         {
             "name": "brick/math",
@@ -2195,11 +2195,11 @@
         },
         {
             "name": "maduser/aldente-php",
-            "version": "0.4.0",
+            "version": "0.5.0",
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "cdbf6784cf1c5e5c00a83c4be03820c6aa7211b9"
+                "reference": "c9bdd1d7c992e286b8aa24edd0a7add886bfd8f1"
             },
             "require": {
                 "ext-mbstring": "*",
@@ -6824,5 +6824,5 @@
         "ext-sqlite3": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
