@@ -5,14 +5,15 @@
 ## Install from Packagist
 
 ```sh
-composer require maduser/aldente-php:^0.4.0
+composer require maduser/aldente-php
 php artisan aldente:install
 ```
 
 Commit the application lockfile. For the optional editor, install the [matching app version](studio.lock.json) from npm and build the assets in the Laravel project.
 
 ```sh
-npm install --save-dev --save-exact @maduser/aldente-app@0.4.0
+version=$(node -p "require('./vendor/maduser/aldente-php/studio.lock.json').version")
+npm install --save-dev --save-exact "@maduser/aldente-app@$version"
 php artisan aldente:studio
 ```
 
