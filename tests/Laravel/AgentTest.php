@@ -161,6 +161,12 @@ JSON, flags: JSON_THROW_ON_ERROR);
                     self::assertTrue($frame->inputs['pause']);
                     self::assertInstanceOf(PdfDocument::class, $out['pdf']);
                     self::assertGreaterThan(3000, strlen($out['pdf']->bytes));
+                    $inspection = $frame->inspect();
+                    self::assertSame(PdfDocument::class, $inspection['types']['inputs']['document']);
+                    self::assertSame(PdfDocument::class, $inspection['types']['outputs']['pdf']);
+                    self::assertSame('bool', $inspection['types']['controls']['pause']);
+                    self::assertSame('PDF · '.strlen($out['pdf']->bytes).' bytes', $inspection['values']['outputs']['pdf']);
+                    self::assertStringNotContainsString('%PDF-', json_encode($inspection, JSON_THROW_ON_ERROR));
                     throw new RunCancelled('Stop at manual review');
                 }
             });

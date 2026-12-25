@@ -68,6 +68,7 @@ All paths are relative to the configured prefix. The web middleware group handle
 - GET /workspace returns a revision and workspace, both null before the first write.
 - PUT /workspace stores active, open, files and releases in one atomic replace. Send the previous revision in X-Aldente-Revision after creation. HTTP 409 indicates stale state. Reload after exporting pending edits. Published versions are append-only.
 - POST /runs queues a Studio snapshot. Send workflow UUID, name, document and optionally inputs, copies (1–20), next, breakpoints and exceptions. Invalid or incomplete graphs return HTTP 422. GET /runs lists active runs and recent history. Select a run by UUID to inspect or control it.
+- During a pause, Studio run details include scalar previews in `inspection` and native PHP type names in `inspectionTypes`, keyed by group and field. For example, `inspectionTypes.outputs.pdf` identifies the PDF class while `inspection.outputs.pdf` describes the byte count. Scoped workflow keys receive neither values nor types.
 
 An editable workflow may reference unavailable node types. Studio preserves their settings, connections and composition bindings. Install the matching implementations in the project and reload Studio. Schema requests and runs return HTTP 422 until every implementation is available.
 
@@ -141,7 +142,7 @@ A run that finishes after routing an exception has terminal status `completed_wi
 
 Run `php artisan migrate` with foreign keys enabled. If your host publishes its node list, register `Maduser\Aldente\Laravel\Nodes\PreviewPdf` and `Maduser\Aldente\Laravel\Nodes\SavePdf` and rebuild cached configuration. Rebuild Studio assets and restart the worker when deploying.
 
-Connect the renderer's `Maduser\Aldente\Graph\PdfDocument` output to **Preview PDF** and wire the preview's output to **Save PDF**. Queue manually. With **Wait for review** enabled, the worker pauses after preview. **Continue** passes the reviewed bytes to Save PDF. **Cancel** or the inspection timeout stops downstream execution. Edits apply on the next Queue. A parallel save branch can execute before review. For unattended runs disable the wait or connect directly to Save PDF.
+Connect the renderer's `Maduser\Aldente\Graph\PdfDocument` output to **Preview PDF** and wire the preview's output to **Save PDF**. Queue manually. With **Wait for review** enabled, the worker pauses after preview. Use **Open PDF preview** in the run queue to review that run’s document even if the node is collapsed. **Continue** passes the reviewed bytes to Save PDF. **Cancel** or the inspection timeout stops downstream execution. Edits apply on the next Queue. A parallel save branch can execute before review. For unattended runs disable the wait or connect directly to Save PDF.
 
 Preview data is encrypted in the database, capped at 16 MiB total per run and removed with run history (24 hours by default), including cancelled runs. Only the owning Studio user can fetch the preview. The private viewer renders one page at a time. Save PDF requires a `.pdf` filename and supports an optional JSON sidecar.
 

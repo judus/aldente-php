@@ -65,7 +65,7 @@ final class Run extends Model
             'done' => $this->done, 'total' => $this->total, 'node' => $this->node, 'phase' => $this->phase, 'error' => $this->error, 'revision' => $this->revision, 'created' => $this->created_at->toISOString()];
     }
 
-    /** @return array{outputs:array<array-key,mixed>,trace:object,...} */
+    /** @return array{outputs:array<array-key,mixed>,trace:object,inspection:?object,inspectionTypes:?object,...} */
     public function detail(bool $debug): array
     {
         $outputs = $this->results !== null ? json_decode($this->results, false, 64, JSON_THROW_ON_ERROR) : [];
@@ -76,10 +76,24 @@ final class Run extends Model
             $outputs = array_values(array_filter($outputs, static fn (mixed $item) => $item instanceof \stdClass && ! ($item->preview ?? false)));
         }
 
+        $values = $types = null;
+        if ($debug && $this->inspection !== null) {
+            $inspection = json_decode($this->inspection, false, 64, JSON_THROW_ON_ERROR);
+            if (! $inspection instanceof \stdClass || ! property_exists($inspection, 'types')) {
+                throw new ResultStorageException('Invalid run inspection');
+            }
+            $values = $inspection->values ?? null;
+            $types = $inspection->types;
+            if (! $values instanceof \stdClass || ($types !== null && ! $types instanceof \stdClass)) {
+                throw new ResultStorageException('Invalid inspection values or types');
+            }
+        }
+
         return [
             'trace' => (object) ($debug ? $this->trace : []),
             'breakpoints' => (object) ($debug ? $this->breakpoints : []),
-            'inspection' => $debug && $this->inspection !== null ? json_decode($this->inspection, false, 64, JSON_THROW_ON_ERROR) : null,
+            'inspection' => $values,
+            'inspectionTypes' => $types,
             'outputs' => $outputs,
         ] + $this->summary();
     }

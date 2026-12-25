@@ -203,13 +203,15 @@ final class Worker
                 if ($review) {
                     foreach ($this->displays as $display) {
                         if ($display['preview']) {
-                            $inspection['previews'][$display['id']] = $display['value'];
+                            $inspection['values']['previews'][$display['id']] = $display['value'];
+                            $inspection['types']['previews'][$display['id']] = get_debug_type($display['value']);
                         }
                     }
                 }
+                $inspection['types'] = (object) $inspection['types'];
                 $changes += ['status' => 'paused', 'inspection' => json_encode($inspection, JSON_THROW_ON_ERROR)];
             } else {
-                $changes['inspection'] = $frame->iteration ? json_encode(['iteration' => (object) $frame->iteration->progress()], JSON_THROW_ON_ERROR) : null;
+                $changes['inspection'] = $frame->iteration ? json_encode(['values' => ['iteration' => (object) $frame->iteration->progress()], 'types' => null], JSON_THROW_ON_ERROR) : null;
             }
         } while (! $run->transition($changes));
         if (! $stop) {

@@ -318,6 +318,27 @@ final class PackageTest extends TestCase
         self::assertNull($run->inspection);
     }
 
+    public function test_inspection_types_are_private_and_separate_from_presented_values(): void
+    {
+        $this->asUser(1);
+        $id = $this->postJson('/internal/flows/runs', [
+            'workflow' => (string) Str::uuid(), 'name' => 'Review', 'document' => $this->graph(),
+        ])->assertAccepted()->json('id');
+        $run = Run::query()->where('uuid', $id)->firstOrFail();
+        $run->inspection = json_encode([
+            'values' => ['outputs' => ['pdf' => 'PDF · 42 bytes']],
+            'types' => ['outputs' => ['pdf' => Graph\PdfDocument::class]],
+        ], JSON_THROW_ON_ERROR);
+        $run->status = 'paused';
+        $run->save();
+        self::assertIsString($id);
+        $this->getJson("/internal/flows/runs/$id")
+            ->assertJsonPath('inspection.outputs.pdf', 'PDF · 42 bytes')
+            ->assertJsonPath('inspectionTypes.outputs.pdf', Graph\PdfDocument::class);
+        self::assertNull($run->detail(false)['inspection']);
+        self::assertNull($run->detail(false)['inspectionTypes']);
+    }
+
     public function test_pdf_preview_is_private_encrypted_and_expires_with_its_run(): void
     {
         $this->asUser(1);
