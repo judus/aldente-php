@@ -183,6 +183,8 @@ JSON, flags: JSON_THROW_ON_ERROR);
         self::assertContains('report', $visited);
         self::assertNotContains('save', $visited);
         Http::assertSentCount(5);
+        Http::assertNotSent(static fn (Request $request): bool => data_get($request->data(), 'text.format.strict') !== true
+            || data_get($request->data(), 'text.format.schema.additionalProperties') !== false);
         Http::assertSent(static fn (Request $request): bool => str_contains($request->body(), 'input_file') && str_contains($request->body(), 'JVBER'));
     }
 
