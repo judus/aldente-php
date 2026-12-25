@@ -46,6 +46,8 @@ return [
     // Explicitly register DatabaseQuery and AiRequest below to enable these profiles.
     'databases' => [],
     'ai_services' => [],
+    'document_root' => null,
+    'tool_nodes' => [],
     'nodes' => [
         Text::class,
         Integer::class,

@@ -29,15 +29,17 @@ final readonly class Runner
     /**
      * @param  array<array-key,mixed>  $inputs
      * @param  Closure(Frame):void|null  $observe
+     * @param  Closure():void|null  $checkpoint
      * @return list<array{id:string,title:string,value:string|int|bool|float}>
      */
-    public function run(mixed $doc, array $inputs = [], ?Closure $observe = null): array
+    public function run(mixed $doc, array $inputs = [], ?Closure $observe = null, ?Closure $checkpoint = null): array
     {
-        $plan = $this->compiler->compile($doc);
-        $state = new RunState($plan->bind($inputs), $observe);
-        $this->scope($state, null);
+        $compiler = clone $this->compiler;
+        $plan = $compiler->compile($doc);
+        $state = new RunState($plan->bind($inputs), $observe, new RunScope($compiler, $this, $checkpoint));
+        $this->evaluatePlan($state);
         $cache = $state->cache;
-        $remaining = $state->remaining;
+        $remaining = $state->scope->remaining;
         $results = [];
         foreach ($plan->outputs as $name => $slot) {
             if (! isset($cache[$slot->id][$slot->key])) {
@@ -52,6 +54,12 @@ final readonly class Runner
         }
 
         return $results;
+    }
+
+    /** @internal */
+    public function evaluatePlan(RunState $state): void
+    {
+        $this->scope($state, null);
     }
 
     /** A jump ends only the innermost iteration. No subsequent sibling side effects are scheduled. */
@@ -93,10 +101,10 @@ final readonly class Runner
             throw new InvalidGraph("For Each $send requires a JSON array or a typed collection");
         }
         $count = count($items);
-        if ($count > $state->iterations) {
-            throw new InvalidGraph("For Each $send exceeds the remaining run budget of $state->iterations iterations");
+        if ($count > $state->scope->iterations) {
+            throw new InvalidGraph("For Each $send exceeds the remaining run budget of {$state->scope->iterations} iterations");
         }
-        $state->iterations -= $count;
+        $state->scope->iterations -= $count;
         $target = $program->plan->steps[$send]->sources['return'] ?? null;
         $results = [];
         foreach ($items as $index => $value) {
@@ -121,7 +129,7 @@ final readonly class Runner
                 continue;
             }
             if ($returned !== null) {
-                if (--$state->entries < 0) {
+                if (--$state->scope->entries < 0) {
                     throw new OutputLimitExceeded($send, 'results');
                 }
                 $results[] = $returned;
@@ -138,7 +146,7 @@ final readonly class Runner
         $bound = $state->program->values;
         $observe = $state->observe;
         $cache = $state->cache;
-        $remaining = &$state->remaining;
+        $remaining = &$state->scope->remaining;
         $unhandled = &$state->unhandled;
         $step = $plan->steps[$id];
         $schema = $step->operation->schema;
@@ -203,7 +211,7 @@ final readonly class Runner
         if (! $node instanceof $class) {
             throw new InvalidRegistration("Resolver must provide $class");
         }
-        $context = new ExecutionContext($id, $values, array_keys($sources), $step->routes, $iteration);
+        $context = new ExecutionContext($id, $values, array_keys($sources), $step->routes, $iteration, $state->scope);
         try {
             $outputs = $node->execute($context);
         } catch (GraphException $error) {

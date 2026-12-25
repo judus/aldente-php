@@ -15,6 +15,7 @@ return [
         'openai' => [
             'label' => 'OpenAI',
             'model' => env('ALDENTE_OPENAI_MODEL', 'gpt-4.1-mini'),
+            'embedding_model' => env('ALDENTE_EMBEDDING_MODEL', 'text-embedding-3-small'),
             'key' => env('OPENAI_API_KEY'),
         ],
     ],

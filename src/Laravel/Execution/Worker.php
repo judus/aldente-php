@@ -13,6 +13,8 @@ use Maduser\Aldente\Graph\Execution\Runner;
 use Maduser\Aldente\Graph\Nodes\Text\OutputText;
 use Maduser\Aldente\Graph\Nodes\Text\PreviewText;
 use Maduser\Aldente\Graph\PdfDocument;
+use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
+use Maduser\Aldente\Laravel\Exceptions\InvalidEdition;
 use Maduser\Aldente\Laravel\Exceptions\RunCancelled;
 use Maduser\Aldente\Laravel\Exceptions\StudioConfigurationException;
 use Maduser\Aldente\Laravel\Nodes\PreviewPdf;
@@ -85,11 +87,15 @@ final class Worker
                 $document->runInputs = $job->inputs;
             }
             app()->instance(ResultWriter::class, new ResultWriter($run, json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)));
-            $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame));
+            $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame), static function () use ($id): void {
+                if (! Run::query()->whereKey($id)->whereIn('status', ['running', 'pausing'])->exists()) {
+                    throw new RunCancelled('Run stopped');
+                }
+            });
             $this->finish($id, Run::finish($this->recovered ? 'completed_with_errors' : 'completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $run->total]);
         } catch (RunCancelled $error) {
             $this->finish($id, Run::finish('cancelled', $error->getMessage()));
-        } catch (InvalidGraph|OutputLimitExceeded $error) {
+        } catch (AiRequestFailed|InvalidEdition|InvalidGraph|OutputLimitExceeded $error) {
             $this->finish($id, Run::finish('failed', $error->getMessage()));
         } catch (Throwable $error) {
             $this->finish($id, Run::finish('failed', 'Execution failed. Check the worker log.'));
@@ -195,9 +201,19 @@ final class Worker
             if ($stop) {
                 // A client that observes this revision must already be able to fetch the trace.
                 $this->publishTrace();
-                $changes += ['status' => 'paused', 'inspection' => json_encode($frame->inspect(), JSON_THROW_ON_ERROR)];
+                $inspection = $frame->inspect();
+                if ($review) {
+                    foreach ($this->displays as $display) {
+                        if ($display['preview']) {
+                            $inspection['values']['previews'][$display['id']] = $display['value'];
+                            $inspection['types']['previews'][$display['id']] = get_debug_type($display['value']);
+                        }
+                    }
+                }
+                $inspection['types'] = (object) $inspection['types'];
+                $changes += ['status' => 'paused', 'inspection' => json_encode($inspection, JSON_THROW_ON_ERROR)];
             } else {
-                $changes['inspection'] = $frame->iteration ? json_encode(['iteration' => (object) $frame->iteration->progress()], JSON_THROW_ON_ERROR) : null;
+                $changes['inspection'] = $frame->iteration ? json_encode(['values' => ['iteration' => (object) $frame->iteration->progress()], 'types' => null], JSON_THROW_ON_ERROR) : null;
             }
         } while (! $run->transition($changes));
         if (! $stop) {

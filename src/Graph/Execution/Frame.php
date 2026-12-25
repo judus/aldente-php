@@ -21,16 +21,22 @@ final readonly class Frame
         return $this->error !== null && ($this->step->errorConsumers === 0 || $this->unconsumed);
     }
 
-    /** @return array<string,array<string,scalar>> */
+    /**
+     * Capture actual signal types before presenters reduce objects to safe previews.
+     *
+     * @return array{values:array<string,array<string,scalar>>,types:array<string,array<string,string>>}
+     */
     public function inspect(): array
     {
         $result = ['inputs' => [], 'controls' => [], 'outputs' => []];
+        $types = [];
         if ($this->iteration) {
             $result['iteration'] = $this->iteration->progress();
         }
         foreach ($this->inputs as $key => $value) {
             $side = isset($this->step->sources[$key]) || ! isset($this->step->operation->schema->controls[$key]) ? 'inputs' : 'controls';
-            $result[$side][$key] = is_object($value) ? get_debug_type($value) : $value;
+            $types[$side][$key] = get_debug_type($value);
+            $result[$side][$key] = is_object($value) ? $types[$side][$key] : $value;
         }
         if ($this->error) {
             $result['exception'] = [
@@ -39,13 +45,13 @@ final readonly class Frame
                 'route' => $this->unhandled() ? 'Unhandled' : 'onError',
                 'time' => $this->error->occurredAt->format(DATE_ATOM),
             ];
-
-            return $result;
+        } else {
+            foreach ($this->outputs ?? [] as $key => $value) {
+                $types['outputs'][$key] = get_debug_type($value);
+                $result['outputs'][$key] = $this->step->outputs[$key]->present($value, $this->id);
+            }
         }
-        foreach ($this->outputs ?? [] as $key => $value) {
-            $result['outputs'][$key] = $this->step->outputs[$key]->present($value, $this->id);
-        }
 
-        return $result;
+        return ['values' => $result, 'types' => $types];
     }
 }

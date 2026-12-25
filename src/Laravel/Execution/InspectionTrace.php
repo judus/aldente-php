@@ -7,7 +7,11 @@ namespace Maduser\Aldente\Laravel\Execution;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Maduser\Aldente\Graph\Execution\Frame;
+use Maduser\Aldente\Graph\JsonDocument;
+use Maduser\Aldente\Graph\Nodes\Flow\RepeatUntil;
 use Maduser\Aldente\Laravel\Exceptions\ResultStorageException;
+use Maduser\Aldente\Laravel\Nodes\Ai\Agent;
+use Maduser\Aldente\Laravel\Nodes\Cv\SelectReferences;
 
 /** Opt-in, short-lived observations. Never call application presenters or serialize objects. */
 final class InspectionTrace
@@ -51,6 +55,10 @@ final class InspectionTrace
             'state' => $frame->skipped ? 'skipped' : ($frame->error ? ($frame->unhandled() ? 'unhandled' : 'routed') : 'executed'),
             'inputs' => (object) self::preview($inputs), 'outputs' => (object) self::preview($outputs),
         ];
+        $trace = $outputs['trace'] ?? null;
+        if ($trace instanceof JsonDocument && in_array($frame->step->operation->class, [Agent::class, SelectReferences::class, RepeatUntil::class], true)) {
+            $entry['details'] = self::sections($trace);
+        }
         $this->bytes += strlen(json_encode($entry, JSON_THROW_ON_ERROR));
         if (count($this->entries) >= 512 || $this->bytes > 131072) {
             $this->limited = true;
@@ -70,6 +78,39 @@ final class InspectionTrace
         }
 
         return $result;
+    }
+
+    /** @return list<array{title:string,body:string}> */
+    private static function sections(JsonDocument $document): array
+    {
+        $value = $document->jsonSerialize();
+        $items = [];
+        if (is_array($value)) {
+            foreach ($value as $pass) {
+                if ($pass instanceof \stdClass && is_int($pass->iteration ?? null) && is_bool($pass->done ?? null)) {
+                    $items['Pass '.$pass->iteration.($pass->done ? ' · complete' : ' · repeat')] = $pass->report ?? 'No report';
+                }
+            }
+        } elseif ($value instanceof \stdClass) {
+            $items = get_object_vars($value);
+        }
+        $sections = [];
+        $remaining = 32768;
+        foreach ($items as $name => $item) {
+            $text = is_string($item) ? $item : JsonDocument::fromValue($item)->encode(true);
+            $limit = min(8192, $remaining);
+            if (strlen($text) > $limit) {
+                $text = mb_strcut($text, 0, $limit, 'UTF-8')."\n[truncated]";
+            }
+            $sections[] = ['title' => ucfirst((string) $name), 'body' => $text];
+            $remaining -= strlen($text);
+            if ($remaining <= 0) {
+                $sections[] = ['title' => 'Trace limit', 'body' => 'Remaining sections omitted.'];
+                break;
+            }
+        }
+
+        return $sections;
     }
 
     private static function key(string $id): string

@@ -95,7 +95,7 @@ final class FlowTest extends TestCase
             if ($frame->error) {
                 self::assertSame('secret', $frame->error->context->getString('message'));
                 self::assertSame('a', $frame->error->nodeId);
-                self::assertSame('onError', $frame->inspect()['exception']['route']);
+                self::assertSame('onError', $frame->inspect()['values']['exception']['route']);
                 $events[] = $frame->error;
             }
             if ($frame->id === 'b' && ! $frame->outputs) {

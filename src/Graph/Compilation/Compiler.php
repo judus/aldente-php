@@ -108,6 +108,21 @@ final class Compiler
         return new Plan($root, $editing ? [] : $ports);
     }
 
+    /** @return array{string,Plan} */
+    public function composition(string $reference): array
+    {
+        $matches = array_filter($this->definitions, static fn ($d): bool => $d->id === $reference || $d->name === $reference);
+        if (count($matches) !== 1) {
+            throw new InvalidGraph("Choose a unique local composition name or ID: $reference");
+        }
+        $definition = array_values($matches)[0];
+        $compiler = clone $this;
+        $ports = $compiler->start($definition->graph, $definition, false);
+        $compiler->validateInterface($ports);
+
+        return [$definition->id, new Plan($compiler->steps, $ports)];
+    }
+
     /** @param Ports $ports */
     private function validateInterface(array $ports): void
     {

@@ -1,0 +1,180 @@
+{
+  "format": 1,
+  "root": {
+    "nodes": [
+      {
+        "id": "start",
+        "type": "text_v1",
+        "values": {
+          "text": "a"
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "loop",
+        "type": "repeat_until_v1",
+        "values": {
+          "composition": "Append",
+          "limit": 2
+        },
+        "position": {
+          "x": 340,
+          "y": 0
+        }
+      }
+    ],
+    "cables": [
+      {
+        "from": {
+          "node": "start",
+          "port": "result"
+        },
+        "to": {
+          "node": "loop",
+          "port": "initial"
+        }
+      }
+    ]
+  },
+  "definitions": [
+    {
+      "id": "append",
+      "name": "Append",
+      "graph": {
+        "nodes": [
+          {
+            "id": "join",
+            "type": "join_v1",
+            "values": {
+              "separator": ""
+            },
+            "position": {
+              "x": 320,
+              "y": 0
+            }
+          },
+          {
+            "id": "a",
+            "type": "text_v1",
+            "values": {
+              "text": "a"
+            },
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "id": "target",
+            "type": "text_v1",
+            "values": {
+              "text": "aaa"
+            },
+            "position": {
+              "x": 320,
+              "y": 300
+            }
+          },
+          {
+            "id": "eq",
+            "type": "compare_v1",
+            "values": {},
+            "position": {
+              "x": 660,
+              "y": 0
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "node": "a",
+              "port": "result"
+            },
+            "to": {
+              "node": "join",
+              "port": "second"
+            }
+          },
+          {
+            "from": {
+              "node": "join",
+              "port": "result"
+            },
+            "to": {
+              "node": "eq",
+              "port": "left"
+            }
+          },
+          {
+            "from": {
+              "node": "target",
+              "port": "result"
+            },
+            "to": {
+              "node": "eq",
+              "port": "right"
+            }
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "id": "state",
+          "target": {
+            "node": "join",
+            "port": "first"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "id": "next",
+          "target": {
+            "node": "join",
+            "port": "result"
+          }
+        },
+        {
+          "id": "done",
+          "target": {
+            "node": "eq",
+            "port": "result"
+          }
+        }
+      ],
+      "parameters": []
+    }
+  ],
+  "interface": {
+    "inputs": [],
+    "parameters": [
+      {
+        "id": "limit",
+        "target": {
+          "node": "loop",
+          "port": "limit"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "id": "answer",
+        "target": {
+          "node": "loop",
+          "port": "result"
+        }
+      },
+      {
+        "id": "passes",
+        "target": {
+          "node": "loop",
+          "port": "iterations"
+        }
+      }
+    ]
+  }
+}

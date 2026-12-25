@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Maduser\Aldente\Graph;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
+use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
+use Maduser\Aldente\Laravel\Exceptions\InvalidEdition;
 use Maduser\Aldente\Laravel\Exceptions\StudioConfigurationException;
 use Maduser\Aldente\Laravel\Exceptions\WorkspaceStorageException;
 use Maduser\Aldente\Laravel\Execution\Run;
@@ -49,6 +51,21 @@ final class BadGreeting implements Graph\NodeInterface
     public function execute(Graph\ExecutionContextInterface $context): array
     {
         return ['result' => 42];
+    }
+}
+
+final class FailingSelection implements Graph\NodeInterface
+{
+    public function __construct(private Throwable $failure) {}
+
+    public static function getSchema(): Graph\NodeSchema
+    {
+        return Greeting::getSchema();
+    }
+
+    public function execute(Graph\ExecutionContextInterface $context): array
+    {
+        throw $this->failure;
     }
 }
 
@@ -288,6 +305,20 @@ final class PackageTest extends TestCase
         }
     }
 
+    public function test_queue_exposes_actionable_cv_errors_and_keeps_unexpected_exceptions_private(): void
+    {
+        $this->asUser(1);
+        config(['aldente.nodes' => [FailingSelection::class]]);
+        foreach ([
+            'Check the project IDs.' => new AiRequestFailed('Check the project IDs.'),
+            'Select one variant.' => new InvalidEdition('Select one variant.'),
+            'Execution failed. Check the worker log.' => new RuntimeException('Private provider response'),
+        ] as $message => $error) {
+            app()->instance(Throwable::class, $error);
+            $this->execute($this->graph())->assertJsonPath('status', 'failed')->assertJsonPath('error', $message);
+        }
+    }
+
     public function test_cancelled_storage_is_never_executed_and_preview_is_private(): void
     {
         $this->asUser(1);
@@ -316,6 +347,27 @@ final class PackageTest extends TestCase
         self::assertSame([], $run->detail(false)['outputs']);
         self::assertNull($run->snapshot);
         self::assertNull($run->inspection);
+    }
+
+    public function test_inspection_types_are_private_and_separate_from_presented_values(): void
+    {
+        $this->asUser(1);
+        $id = $this->postJson('/internal/flows/runs', [
+            'workflow' => (string) Str::uuid(), 'name' => 'Review', 'document' => $this->graph(),
+        ])->assertAccepted()->json('id');
+        $run = Run::query()->where('uuid', $id)->firstOrFail();
+        $run->inspection = json_encode([
+            'values' => ['outputs' => ['pdf' => 'PDF · 42 bytes']],
+            'types' => ['outputs' => ['pdf' => Graph\PdfDocument::class]],
+        ], JSON_THROW_ON_ERROR);
+        $run->status = 'paused';
+        $run->save();
+        self::assertIsString($id);
+        $this->getJson("/internal/flows/runs/$id")
+            ->assertJsonPath('inspection.outputs.pdf', 'PDF · 42 bytes')
+            ->assertJsonPath('inspectionTypes.outputs.pdf', Graph\PdfDocument::class);
+        self::assertNull($run->detail(false)['inspection']);
+        self::assertNull($run->detail(false)['inspectionTypes']);
     }
 
     public function test_pdf_preview_is_private_encrypted_and_expires_with_its_run(): void

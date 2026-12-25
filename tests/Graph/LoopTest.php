@@ -97,7 +97,7 @@ final class LoopTest extends TestCase
         $seen = [];
         $result = $this->runner()->run($d, [], static function (Frame $f) use (&$seen) {
             if (! $f->skipped && $f->outputs !== null) {
-                $seen[$f->id][] = $f->inspect()['iteration']['send'] ?? 'outside';
+                $seen[$f->id][] = $f->inspect()['values']['iteration']['send'] ?? 'outside';
             }
         });
         self::assertSame('["first","next"]', $result[0]['value']);

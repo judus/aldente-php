@@ -6,12 +6,15 @@
     "require": {
         "php": "^8.3",
         "ext-mbstring": "*",
+        "dompdf/dompdf": "^3.1",
         "laravel/ai": "^1.7",
         "laravel/framework": "^13.0",
         "laravel/mcp": "^1.4",
+        "league/html-to-markdown": "^5.1",
         "nikic/php-parser": "^5.6",
         "opis/json-schema": "^2.6",
-        "symfony/filesystem": "^7.4"
+        "symfony/filesystem": "^7.4",
+        "symfony/yaml": "^7.4|^8.0"
     },
     "require-dev": {
         "laravel/pint": "^1.24",
