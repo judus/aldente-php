@@ -11,6 +11,7 @@ use Laravel\Ai\Exceptions\RateLimitedException;
 use Laravel\Ai\Gateway\StepContext;
 use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Messages\UserMessage;
+use Maduser\Aldente\Laravel\Ai\Model;
 use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
 
 final readonly class OpenAiResponses
@@ -20,21 +21,14 @@ final readonly class OpenAiResponses
     /** @return array{text:string,tokens:int} */
     public function request(string $service, string $instructions, string $prompt, int $maxTokens): array
     {
-        $profile = Profiles::Ai->resolve($service);
-        $key = $profile['key'] ?? null;
-        $model = $profile['model'] ?? null;
-        if (! is_string($key) || trim($key) === '' || ! is_string($model) || trim($model) === '') {
-            throw new AiRequestFailed('Configure the OpenAI key and model for the selected service on the server.');
-        }
+        $model = new Model($service);
+        $provider = $model->provider($this->ai);
         if (trim($prompt) === '') {
             throw new AiRequestFailed('Enter a prompt or connect a text output.');
         }
-        $provider = $this->ai->createOpenaiDriver([
-            'name' => $service, 'driver' => 'openai', 'key' => $key, 'store' => false,
-        ]);
         try {
             $step = $provider->textGateway()->generateTextStep(
-                $provider, $model, $instructions, [new UserMessage($prompt)], [], null,
+                $provider, $model->name, $instructions, [new UserMessage($prompt)], [], null,
                 new TextGenerationOptions(maxTokens: $maxTokens), 90, new StepContext,
             );
         } catch (RateLimitedException) {
