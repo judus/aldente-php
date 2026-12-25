@@ -1,5 +1,5 @@
 {
-    "name": "maduser/aldente",
+    "name": "maduser/aldente-php",
     "description": "AlDente visual workflow runtime and Laravel integration",
     "type": "library",
     "license": "proprietary",
@@ -10,15 +10,15 @@
         "laravel/framework": "^13.0",
         "laravel/mcp": "^1.4",
         "nikic/php-parser": "^5.6",
-        "opis/json-schema": "^2.6"
+        "opis/json-schema": "^2.6",
+        "symfony/filesystem": "^7.4"
     },
     "require-dev": {
         "laravel/pint": "^1.24",
         "mockery/mockery": "^1.6",
         "orchestra/testbench-core": "^11.0",
         "phpstan/phpstan": "^2.1",
-        "phpunit/phpunit": "^12.0",
-        "symfony/filesystem": "^7.4"
+        "phpunit/phpunit": "^12.0"
     },
     "autoload": {
         "psr-4": {
@@ -39,13 +39,14 @@
             "@php workbench/tools/setup.php",
             "@php workbench/artisan migrate --force"
         ],
-        "bundle": "@php tools/bundle.php",
-        "studio": "@php tools/studio.php",
+        "studio": "@php workbench/artisan aldente:studio ../aldente-app/packages/studio/dist",
         "check:all": [
             "@check",
-            "npm --prefix ../aldente-web run check",
+            "npm --prefix ../aldente-app run check",
             "@studio",
-            "npm --prefix ../aldente-web run check:php"
+            "npm --prefix ../aldente-app run check:php",
+            "npm --prefix ../aldente-ts run check",
+            "npm --prefix ../aldente-ts run check:php"
         ]
     },
     "extra": {
@@ -57,5 +58,6 @@
     },
     "config": {
         "sort-packages": true
-    }
+    },
+    "homepage": "https://github.com/judus/aldente-php"
 }

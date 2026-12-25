@@ -11,6 +11,7 @@ use Maduser\Aldente\Graph\Compilation\Compiler;
 use Maduser\Aldente\Graph\Execution\Runner;
 use Maduser\Aldente\Laravel\Console\InstallCommand;
 use Maduser\Aldente\Laravel\Console\MakeNodeCommand;
+use Maduser\Aldente\Laravel\Console\StudioCommand;
 use Maduser\Aldente\Laravel\Console\WorkCommand;
 use Maduser\Aldente\Laravel\Exceptions\StudioConfigurationException;
 use Maduser\Aldente\Laravel\Source\SourceStore;
@@ -35,7 +36,7 @@ final class AldenteServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class, MakeNodeCommand::class, WorkCommand::class]);
+            $this->commands([InstallCommand::class, StudioCommand::class, MakeNodeCommand::class, WorkCommand::class]);
         }
         $this->loadViewsFrom(__DIR__.'/../../resources/views', 'aldente');
         $this->loadMigrationsFrom(__DIR__.'/../../database/migrations');

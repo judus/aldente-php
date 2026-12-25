@@ -1,6 +1,6 @@
 # AlDente Studio
 
-This Laravel 13 workbench consumes maduser/aldente and supplies first-owner setup, sign-in, Sanctum and SQLite storage.
+This Laravel 13 workbench consumes maduser/aldente-php and supplies first-owner setup, sign-in, Sanctum and SQLite storage.
 
 ## Source map
 

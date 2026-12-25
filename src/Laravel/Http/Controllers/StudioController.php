@@ -14,13 +14,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class StudioController
 {
-    private const DIST = __DIR__.'/../../../../resources/studio/';
-
     public function index(SourceStore $sources): View
     {
-        $manifest = self::DIST.'.vite/manifest.json';
+        $manifest = resource_path('studio/.vite/manifest.json');
         if (! is_file($manifest)) {
-            throw new StudioConfigurationException('Build AlDente Studio assets before serving the editor.');
+            throw new StudioConfigurationException('Run php artisan aldente:studio before serving the editor.');
         }
         $json = file_get_contents($manifest);
         if ($json === false) {
@@ -41,7 +39,7 @@ final class StudioController
 
     public function asset(string $file): BinaryFileResponse
     {
-        $path = self::DIST.'assets/'.$file;
+        $path = resource_path('studio/assets/'.$file);
         abort_unless(is_file($path), 404);
 
         return response()->file($path, ['Content-Type' => str_ends_with($file, '.js') ? 'text/javascript' : 'text/css', 'Cache-Control' => 'public, max-age=31536000, immutable']);

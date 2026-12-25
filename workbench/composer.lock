@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7263bcffe4aeb33376c21644b250e022",
+    "content-hash": "b80ed05bbe49592baec8009a6203c885",
     "packages": [
         {
             "name": "brick/math",
@@ -2194,12 +2194,12 @@
             "time": "2026-11-28T14:18:10+00:00"
         },
         {
-            "name": "maduser/aldente",
-            "version": "0.1.0",
+            "name": "maduser/aldente-php",
+            "version": "0.4.0",
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "dcfcc9a3b20ae9f703ca41574cd31bcda3adad22"
+                "reference": "fc81e57d0bf6eacbabfea97118170c04cfc98a01"
             },
             "require": {
                 "ext-mbstring": "*",
@@ -2208,15 +2208,15 @@
                 "laravel/mcp": "^1.4",
                 "nikic/php-parser": "^5.6",
                 "opis/json-schema": "^2.6",
-                "php": "^8.3"
+                "php": "^8.3",
+                "symfony/filesystem": "^7.4"
             },
             "require-dev": {
                 "laravel/pint": "^1.24",
                 "mockery/mockery": "^1.6",
                 "orchestra/testbench-core": "^11.0",
                 "phpstan/phpstan": "^2.1",
-                "phpunit/phpunit": "^12.0",
-                "symfony/filesystem": "^7.4"
+                "phpunit/phpunit": "^12.0"
             },
             "type": "library",
             "extra": {
@@ -2245,23 +2245,23 @@
                     "@php workbench/tools/setup.php",
                     "@php workbench/artisan migrate --force"
                 ],
-                "bundle": [
-                    "@php tools/bundle.php"
-                ],
                 "studio": [
-                    "@php tools/studio.php"
+                    "@php workbench/artisan aldente:studio ../aldente-app/packages/studio/dist"
                 ],
                 "check:all": [
                     "@check",
-                    "npm --prefix ../aldente-web run check",
+                    "npm --prefix ../aldente-app run check",
                     "@studio",
-                    "npm --prefix ../aldente-web run check:php"
+                    "npm --prefix ../aldente-app run check:php",
+                    "npm --prefix ../aldente-ts run check",
+                    "npm --prefix ../aldente-ts run check:php"
                 ]
             },
             "license": [
                 "proprietary"
             ],
             "description": "AlDente visual workflow runtime and Laravel integration",
+            "homepage": "https://github.com/judus/aldente-php",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4171,6 +4171,76 @@
                 }
             ],
             "time": "2026-09-16T14:15:10+00:00"
+        },
+        {
+            "name": "symfony/filesystem",
+            "version": "v7.4.27",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/symfony/filesystem.git",
+                "reference": "f9a55e92503cecd7d269ad172f504843ea3e754c"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/symfony/filesystem/zipball/f9a55e92503cecd7d269ad172f504843ea3e754c",
+                "reference": "f9a55e92503cecd7d269ad172f504843ea3e754c",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2",
+                "symfony/polyfill-ctype": "~1.8",
+                "symfony/polyfill-mbstring": "~1.8"
+            },
+            "require-dev": {
+                "symfony/process": "^6.4|^7.0|^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Symfony\\Component\\Filesystem\\": ""
+                },
+                "exclude-from-classmap": [
+                    "/Tests/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Fabien Potencier",
+                    "email": "fabien@symfony.com"
+                },
+                {
+                    "name": "Symfony Community",
+                    "homepage": "https://symfony.com/contributors"
+                }
+            ],
+            "description": "Provides basic utilities for the filesystem",
+            "homepage": "https://symfony.com",
+            "support": {
+                "source": "https://github.com/symfony/filesystem/tree/v7.4.27"
+            },
+            "funding": [
+                {
+                    "url": "https://symfony.com/sponsor",
+                    "type": "custom"
+                },
+                {
+                    "url": "https://github.com/fabpot",
+                    "type": "github"
+                },
+                {
+                    "url": "https://github.com/nicolas-grekas",
+                    "type": "github"
+                },
+                {
+                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
+                    "type": "tidelift"
+                }
+            ],
+            "time": "2026-12-15T12:29:56+00:00"
         },
         {
             "name": "symfony/finder",

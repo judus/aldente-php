@@ -14,11 +14,6 @@ final class InstallCommand extends Command
 
     public function handle(): int
     {
-        if (! is_file(__DIR__.'/../../../resources/studio/.vite/manifest.json')) {
-            $this->components->error('AlDente Studio assets are missing. Install the bundled package or build the Studio assets.');
-
-            return self::FAILURE;
-        }
         $status = $this->call('vendor:publish', ['--tag' => 'aldente-config']);
         if ($status !== self::SUCCESS) {
             return $status;

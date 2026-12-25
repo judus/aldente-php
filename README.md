@@ -1,18 +1,18 @@
-# AlDente Graph for Laravel
+# AlDente PHP
 
-Install the Composer package in an existing Laravel 13 application (PHP 8.3+, web session authentication). The private distribution includes built Studio assets, migrations, configuration, CLI commands and the shared PHP runtime. No additional Node service runs on the host.
+`maduser/aldente-php` supplies the workflow runtime, standard nodes, Laravel integration and MCP server. Use Laravel 13 with PHP 8.3+ and session authentication. The optional editor is built separately from [aldente-app](https://github.com/judus/aldente-app).
 
-## Install from local bundles
-
-Use the private AlDente release ZIP in a local Composer artifact directory. The host needs no frontend tooling.
+## Install from GitHub
 
 ```sh
-composer config repositories.aldente artifact /absolute/path/to/aldente-php/dist
-composer require maduser/aldente:^0.1
+composer config repositories.aldente vcs https://github.com/judus/aldente-php
+composer require maduser/aldente-php:dev-main
 php artisan aldente:install
 ```
 
-Composer's artifact repository needs ext-zip. For production deployment make the same artifacts available to Composer, run the normal migration step and rebuild application caches. The installer publishes config/aldente.php without overwriting local changes and migrates only the AlDente tables. Composer discovery registers the service provider automatically.
+Commit the application lockfile. For the editor install the [matching app version](studio.lock.json) with npm, then run `php artisan aldente:studio` at build time. It verifies the package, version, API and manifest before installing files under `resources/studio/` in your application. Deploy that generated directory alongside the PHP application. No Node service runs in production.
+
+The installer publishes config/aldente.php without overwriting local changes and migrates only the AlDente tables. Composer discovery registers the service provider automatically.
 
 Open /aldente after signing in. Configure a nonempty route prefix, middleware and allowed node classes in config/aldente.php. Default access covers **all authenticated users**. Add your host authorization middleware to restrict use. Every registered node can be executed with user-controlled inputs. Only register trusted operations and enforce domain authorization inside each service. Workspace ownership is scoped to the authenticated model class and identifier. Use globally unique identities for a shared database.
 
@@ -74,9 +74,7 @@ Follow a run from [routes](routes/web.php) through [HTTP controllers](src/Larave
 
 Use PHP 8.3+, Composer, mbstring, PDO SQLite and SQLite3. Run `composer install` and `composer -d workbench install`, then `composer check`. The checks run Pint, PHPStan at maximum strictness and PHPUnit. See the [local Laravel workbench](workbench/README.md) for account setup, queues and MCP.
 
-Run `composer studio /absolute/path/to/built-studio` with the connected build from aldente-web. With sibling checkouts, `composer studio` selects `../aldente-web/packages/studio/dist`. The installer verifies [the pinned release](studio.lock.json) and manifest before replacing the generated assets. The browser checks for Studio API v1 at catalog load. Run `npm run check:php` from aldente-web for isolated browser integration. For the complete cross-repository pipeline use `composer check:all` from the PHP root after dependency installation in both repositories. This command rebuilds and installs local Studio assets.
-
-Use `composer bundle 0.1.0` in a clean release checkout with the assets installed. This builds a single private archive in `dist/` from the package sources, schemas, routes, configuration, migrations and precompiled resources. The workbench and its local data are excluded.
+With sibling checkouts, run `npm ci` in aldente-app and aldente-ts, then `composer studio` here to install the connected build into the workbench. Run `composer check:all` for package checks, catalog parity and isolated Laravel integration tests.
 
 ## Source editing in Studio
 

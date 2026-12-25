@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Maduser\Aldente\Graph;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
+use Maduser\Aldente\Laravel\Exceptions\StudioConfigurationException;
 use Maduser\Aldente\Laravel\Exceptions\WorkspaceStorageException;
 use Maduser\Aldente\Laravel\Execution\Run;
 use Maduser\Aldente\Laravel\Nodes\PreviewPdf;
@@ -88,6 +89,39 @@ final class PackageTest extends TestCase
     {
         parent::setUp();
         self::assertSame(0, Artisan::call('migrate'));
+    }
+
+    public function test_studio_installs_to_the_host_and_rejects_invalid_replacements(): void
+    {
+        $base = base_path();
+        $dir = sys_get_temp_dir().'/aldente-studio-'.Str::uuid();
+        $source = $dir.'/node_modules/@maduser/aldente-app/packages/studio/dist';
+        $app = app();
+        try {
+            $app->setBasePath($dir);
+            File::ensureDirectoryExists($source.'/assets');
+            File::ensureDirectoryExists($source.'/.vite');
+            File::copy(__DIR__.'/../../studio.lock.json', $source.'/release.json');
+            File::put($source.'/.vite/manifest.json', '{"index.html":{"file":"assets/index.js","css":["assets/style.css"]}}');
+            File::put($source.'/assets/index.js', 'first');
+            File::put($source.'/assets/style.css', 'body{}');
+            Artisan::call('aldente:studio');
+            self::assertSame('first', File::get($dir.'/resources/studio/assets/index.js'));
+            File::put($source.'/assets/index.js', 'second');
+            self::assertSame(0, Artisan::call('aldente:studio'));
+            File::delete($source.'/assets/style.css');
+            $this->expectException(StudioConfigurationException::class);
+            $this->expectExceptionMessage('Missing Studio asset');
+            Artisan::call('aldente:studio');
+        } finally {
+            $app->setBasePath($base);
+            try {
+                self::assertSame('second', File::get($dir.'/resources/studio/assets/index.js'));
+                self::assertFileExists($dir.'/resources/studio/assets/style.css');
+            } finally {
+                File::deleteDirectory($dir);
+            }
+        }
     }
 
     private function asUser(int $id): void
