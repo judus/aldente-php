@@ -5,7 +5,9 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\AiServiceProvider;
+use Maduser\Aldente\Graph\Exceptions\WorkflowFailed;
 use Maduser\Aldente\Graph\Execution\Runner;
+use Maduser\Aldente\Graph\Nodes\Flow\RepeatUntil;
 use Maduser\Aldente\Graph\Nodes\Text\ChangeCase;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
 use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
@@ -102,5 +104,15 @@ JSON, flags: JSON_THROW_ON_ERROR);
         Http::fakeSequence()->push($call)->push($this->reply('done'));
         self::assertSame('done', $runner->run($workflow)[0]['value']);
         Http::assertSent(static fn (Request $request): bool => str_contains($request->body(), 'OCEAN'));
+    }
+
+    public function test_repeat_until_carries_the_previous_result_and_fails_closed_on_limit(): void
+    {
+        Config::push('aldente.nodes', RepeatUntil::class);
+        $workflow = json_decode((string) file_get_contents(__DIR__.'/../../examples/repeat-until.json'), flags: JSON_THROW_ON_ERROR);
+        $runner = app(Runner::class);
+        self::assertSame(['aaa', 2], array_column($runner->run($workflow), 'value'));
+        $this->expectException(WorkflowFailed::class);
+        $runner->run($workflow, ['limit' => 1]);
     }
 }
