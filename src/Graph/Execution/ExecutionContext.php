@@ -20,8 +20,13 @@ final readonly class ExecutionContext implements ExecutionContextInterface
         private array $values,
         private array $connected,
         private array $routes = [],
-        private ?Iteration $iteration = null,
+        private ?Iteration $iteration = null, private ?RunScope $scope = null,
     ) {}
+
+    public function composition(string $reference): Composition
+    {
+        return $this->scope?->composition($reference) ?? throw new InvalidContextAccess($this->id, $reference, 'No active workflow.');
+    }
 
     public function iteration(): ?Iteration
     {

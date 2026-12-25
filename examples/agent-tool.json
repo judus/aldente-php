@@ -1,0 +1,133 @@
+{
+  "format": 1,
+  "root": {
+    "nodes": [
+      {
+        "id": "m",
+        "type": "ai_model_v1",
+        "values": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "c",
+        "type": "conversation_v1",
+        "values": {},
+        "position": {
+          "x": 340,
+          "y": 0
+        }
+      },
+      {
+        "id": "t",
+        "type": "agent_tool_v1",
+        "values": {
+          "composition": "Normalize",
+          "name": "normalize",
+          "description": "Convert a passage to uppercase."
+        },
+        "position": {
+          "x": 680,
+          "y": 0
+        }
+      },
+      {
+        "id": "a",
+        "type": "ai_agent_v1",
+        "values": {
+          "prompt": "Call normalize on the word ocean, then return the result."
+        },
+        "position": {
+          "x": 1020,
+          "y": 0
+        }
+      }
+    ],
+    "cables": [
+      {
+        "from": {
+          "node": "m",
+          "port": "model"
+        },
+        "to": {
+          "node": "c",
+          "port": "model"
+        }
+      },
+      {
+        "from": {
+          "node": "c",
+          "port": "conversation"
+        },
+        "to": {
+          "node": "t",
+          "port": "chat"
+        }
+      },
+      {
+        "from": {
+          "node": "t",
+          "port": "conversation"
+        },
+        "to": {
+          "node": "a",
+          "port": "chat"
+        }
+      }
+    ]
+  },
+  "definitions": [
+    {
+      "id": "normalize",
+      "name": "Normalize",
+      "graph": {
+        "nodes": [
+          {
+            "id": "convert",
+            "type": "case_v1",
+            "values": {},
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ],
+        "cables": []
+      },
+      "inputs": [
+        {
+          "id": "text",
+          "target": {
+            "node": "convert",
+            "port": "text"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "target": {
+            "node": "convert",
+            "port": "result"
+          }
+        }
+      ],
+      "parameters": []
+    }
+  ],
+  "interface": {
+    "inputs": [],
+    "parameters": [],
+    "outputs": [
+      {
+        "id": "answer",
+        "target": {
+          "node": "a",
+          "port": "text"
+        }
+      }
+    ]
+  }
+}

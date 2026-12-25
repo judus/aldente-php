@@ -85,7 +85,11 @@ final class Worker
                 $document->runInputs = $job->inputs;
             }
             app()->instance(ResultWriter::class, new ResultWriter($run, json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)));
-            $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame));
+            $outputs = app(Runner::class)->run($job->document, get_object_vars($job->inputs), fn (Frame $frame) => $this->boundary($id, $frame), static function () use ($id): void {
+                if (! Run::query()->whereKey($id)->whereIn('status', ['running', 'pausing'])->exists()) {
+                    throw new RunCancelled('Run stopped');
+                }
+            });
             $this->finish($id, Run::finish($this->recovered ? 'completed_with_errors' : 'completed') + ['results' => json_encode([...$outputs, ...$this->displays], JSON_THROW_ON_ERROR), 'done' => $run->total]);
         } catch (RunCancelled $error) {
             $this->finish($id, Run::finish('cancelled', $error->getMessage()));

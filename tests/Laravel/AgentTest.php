@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\AiServiceProvider;
 use Maduser\Aldente\Graph\Execution\Runner;
+use Maduser\Aldente\Graph\Nodes\Text\ChangeCase;
 use Maduser\Aldente\Laravel\AldenteServiceProvider;
 use Maduser\Aldente\Laravel\Exceptions\AiRequestFailed;
 use Maduser\Aldente\Laravel\Nodes\Ai;
@@ -81,5 +82,25 @@ JSON, flags: JSON_THROW_ON_ERROR);
             self::assertStringContainsString('budget exhausted', $e->getMessage());
         }
         Http::assertSentCount(1);
+    }
+
+    public function test_tool_is_authorized_before_dispatch_and_replayed_by_sdk(): void
+    {
+        Config::push('aldente.nodes', Ai\Tool::class);
+        $workflow = json_decode((string) file_get_contents(__DIR__.'/../../examples/agent-tool.json'), flags: JSON_THROW_ON_ERROR);
+        $runner = app(Runner::class);
+        try {
+            $runner->run($workflow);
+            self::fail('Tool accepted without permission');
+        } catch (AiRequestFailed $e) {
+            self::assertStringContainsString('not allowed', $e->getMessage());
+        }
+        Http::assertNothingSent();
+        Config::set('aldente.tool_nodes', [ChangeCase::class]);
+        $call = $this->reply('');
+        $call['output'] = [['type' => 'function_call', 'name' => 'normalize', 'arguments' => '{"text":"ocean"}', 'id' => 'fc_1', 'call_id' => 'call_1', 'status' => 'completed']];
+        Http::fakeSequence()->push($call)->push($this->reply('done'));
+        self::assertSame('done', $runner->run($workflow)[0]['value']);
+        Http::assertSent(static fn (Request $request): bool => str_contains($request->body(), 'OCEAN'));
     }
 }
