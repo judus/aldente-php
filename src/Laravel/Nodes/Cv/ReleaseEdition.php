@@ -32,15 +32,11 @@ final readonly class ReleaseEdition implements G\NodeInterface
         if (! $draft->approved) {
             throw new InvalidEdition('Pass the draft through layout review first.');
         }
-        $data = json_decode($draft->selection->edition->encode(), true, 64, JSON_THROW_ON_ERROR);
-        if (! is_array($data)) {
-            throw new InvalidEdition('Expected a CV object.');
-        }
 
         return [
             'pdf' => $draft->approved->pdf,
             'document' => $draft->selection->edition,
-            'edition' => new \ArrayObject($data),
+            'edition' => $draft->selection->editionData(),
             'report' => $draft->report(),
             'conversation' => $draft->conversation,
         ];

@@ -9,8 +9,6 @@ use Maduser\Aldente\Laravel\Exceptions\InvalidEdition;
 
 final readonly class Selection
 {
-    public const FIELDS = '{"profile":"string","projects":"string[]","employment":"string[]","font":"int","margin":"int"}';
-
     public string $profile;
 
     /** @var list<string> */
@@ -25,11 +23,11 @@ final readonly class Selection
 
     public JsonDocument $edition;
 
-    public function __construct(SourceBook $book, JsonDocument $proposal)
+    public function __construct(SourceBook $book, JsonDocument $proposal, EditorialPolicy $policy)
     {
         $profile = $proposal->at('/profile');
         $ids = $proposal->at('/projects');
-        $jobs = $proposal->at('/employment');
+        $jobs = $policy->keepHistory ? array_keys($book->jobs) : $proposal->at('/employment');
         if (! is_array($jobs) || ! array_is_list($jobs)) {
             throw new InvalidEdition('Use an employment list.');
         }
@@ -39,8 +37,8 @@ final readonly class Selection
             }
         }
         $this->employment = $jobs;
-        $font = $proposal->at('/font');
-        $margin = $proposal->at('/margin');
+        $font = $policy->fixedLayout ? 10 : $proposal->at('/font');
+        $margin = $policy->fixedLayout ? 43 : $proposal->at('/margin');
         if (! is_string($profile) || ! is_array($ids) || ! array_is_list($ids) || ! is_int($font) || $font < 10 || $font > 12 || ! is_int($margin) || $margin < 32 || $margin > 60) {
             throw new InvalidEdition('Use source IDs, 10–12 pt type and 32–60 pt margins.');
         }
@@ -49,11 +47,25 @@ final readonly class Selection
                 throw new InvalidEdition('Expected a project ID.');
             }
         }
+        if ($policy->keepProjects) {
+            $ids = $book->completeRanking($ids);
+        }
         $this->profile = $profile;
         $this->projects = $ids;
         $this->font = $font;
         $this->margin = $margin;
         $this->edition = $book->select($profile, $ids, $jobs);
+    }
+
+    /** @return \ArrayObject<array-key,mixed> */
+    public function editionData(): \ArrayObject
+    {
+        $data = json_decode($this->edition->encode(), true, 64, JSON_THROW_ON_ERROR);
+        if (! is_array($data)) {
+            throw new InvalidEdition('Expected a CV object.');
+        }
+
+        return new \ArrayObject($data);
     }
 
     public function key(): string

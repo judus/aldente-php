@@ -29,7 +29,19 @@ h3 {font-size:12pt; margin:0 0 2pt;}
 section {page-break-inside:avoid;margin-bottom:11pt;}
 CSS;
         $html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>'.$style.'</style></head><body><header><h1>'.self::e($book->name).'</h1><div>'.self::e($book->title).'</div><p>'.self::e($book->contact).'</p></header>';
-        $html .= '<p>'.self::e(implode(' ', $book->profiles[$pick->profile])).'</p><h2>Selected projects</h2>';
+        foreach ($book->sections as $section) {
+            if ($section === ProfileSection::Intro) {
+                $html .= '<p>'.self::e(implode(' ', $book->profiles[$pick->profile])).'</p>';
+
+                continue;
+            }
+            $html .= '<h2>'.self::e($section === ProfileSection::Stack ? 'Technical stack' : $section->value).'</h2>';
+            foreach ((array) $pick->edition->at('/'.$section->field()) as $label => $row) {
+                $prefix = is_string($label) ? ucfirst(str_replace('_', ' ', $label)).': ' : '';
+                $html .= '<p>'.self::e($prefix.self::line($row)).'</p>';
+            }
+        }
+        $html .= '<h2>Selected projects</h2>';
         foreach ($pick->projects as $id) {
             $entry = $book->choices[$id];
             $html .= self::block($entry['name'], $entry['text']);
@@ -58,6 +70,18 @@ CSS;
         }
 
         return new Proof(new PdfDocument($bytes), $pages);
+    }
+
+    private static function line(mixed $row): string
+    {
+        if (is_string($row) || is_int($row)) {
+            return (string) $row;
+        }
+        if (is_array($row) || $row instanceof \stdClass) {
+            return implode(' · ', array_map(self::line(...), (array) $row));
+        }
+
+        throw new InvalidEdition('Expected profile text or a list of details.');
     }
 
     private static function block(string $title, string $body, string $details = ''): string

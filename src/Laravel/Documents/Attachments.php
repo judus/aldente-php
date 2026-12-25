@@ -22,19 +22,29 @@ final readonly class Attachments
         }
     }
 
-    public static function pdf(PdfDocument $pdf): self
+    public static function pdf(PdfDocument $pdf, string $filename = 'document.pdf'): self
     {
-        return new self([Document::fromString($pdf->bytes, 'application/pdf')->as('document.pdf')]);
+        return new self([Document::fromString($pdf->bytes, 'application/pdf')->as($filename)]);
+    }
+
+    public static function pageCount(PdfDocument $pdf): int
+    {
+        $count = self::convert(['pdfinfo', '-'], $pdf);
+        if (! preg_match('/^Pages:\s+(\d+)/m', $count, $m) || (int) $m[1] < 1) {
+            throw new InvalidDocumentSource('Could not measure PDF pages.');
+        }
+
+        return (int) $m[1];
     }
 
     public static function pages(PdfDocument $pdf): self
     {
-        $count = self::convert(['pdfinfo', '-'], $pdf);
-        if (! preg_match('/^Pages:\s+(\d+)/m', $count, $m) || (int) $m[1] < 1 || (int) $m[1] > 12) {
+        $pages = self::pageCount($pdf);
+        if ($pages > 12) {
             throw new InvalidDocumentSource('Rasterize between one and twelve PDF pages.');
         }
         $files = [];
-        for ($i = 1; $i <= (int) $m[1]; $i++) {
+        for ($i = 1; $i <= $pages; $i++) {
             $bytes = self::convert(['pdftoppm', '-singlefile', '-scale-to', '1200', '-png', '-f', (string) $i, '-'], $pdf);
             if (! str_starts_with($bytes, "\x89PNG")) {
                 throw new InvalidDocumentSource('Expected PNG output from Poppler.');

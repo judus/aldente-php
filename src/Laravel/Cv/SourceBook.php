@@ -26,7 +26,10 @@ final readonly class SourceBook
     /** @var array<string,array{role:string,details:string,lines:list<string>}> */
     public array $jobs;
 
-    public function __construct(private JsonDocument $master)
+    /** @var non-empty-list<ProfileSection> */
+    public array $sections;
+
+    public function __construct(private JsonDocument $master, string $sections)
     {
         $data = $master->jsonSerialize();
         if (! $data instanceof stdClass || ($data->schema_version ?? null) !== 6 || ($data->document_type ?? null) !== 'CV') {
@@ -35,6 +38,7 @@ final readonly class SourceBook
         if (! ($data->person ?? null) instanceof stdClass || ! ($data->person->contact ?? null) instanceof stdClass || ! ($data->projects ?? null) instanceof stdClass) {
             throw new InvalidEdition('Provide person, contact and projects.');
         }
+        $this->sections = ProfileSection::ordered($data, $sections);
         $this->name = self::text($data->person->name ?? null);
         $this->title = self::text($data->person->title ?? null);
         $this->contact = self::text($data->person->contact->email ?? null);
@@ -108,7 +112,39 @@ final readonly class SourceBook
 
     public function catalogue(): JsonDocument
     {
-        return JsonDocument::fromValue(['profiles' => $this->profiles, 'projects' => $this->choices, 'employment' => $this->jobs]);
+        $data = (array) $this->master->jsonSerialize();
+        $fixed = array_intersect_key($data, array_flip(['language', 'page_order']));
+        $fixed['profile_sections'] = $this->sections;
+        foreach ($this->sections as $section) {
+            if ($section !== ProfileSection::Intro) {
+                $fixed[$section->field()] = $data[$section->field()];
+            }
+        }
+        $fixed['title'] = $this->title;
+
+        return JsonDocument::fromValue(['fixed' => $fixed, 'profiles' => $this->profiles, 'projects' => $this->choices, 'employment' => $this->jobs, 'projectDetails' => $data['projects']]);
+    }
+
+    /** @param list<string> $ranked
+     * @return list<string>
+     */
+    public function completeRanking(array $ranked): array
+    {
+        $remaining = [];
+        foreach ($this->choices as $id => $entry) {
+            $remaining[$entry['group']][$entry['index']] ??= $id;
+        }
+        foreach ($ranked as $id) {
+            $entry = $this->choices[$id] ?? throw new InvalidEdition("Unknown project reference: $id");
+            unset($remaining[$entry['group']][$entry['index']]);
+        }
+        foreach ($remaining as $group) {
+            foreach ($group as $id) {
+                $ranked[] = $id;
+            }
+        }
+
+        return $ranked;
     }
 
     /** @param list<string> $ids
@@ -140,7 +176,13 @@ final readonly class SourceBook
             $row['description'] = $entry['text'];
             $picked[$group][] = $row;
         }
+        $data['profile_sections'] = $this->sections;
         $data['experience_and_focus'] = $this->profiles[$profile];
+        foreach (ProfileSection::cases() as $section) {
+            if (! in_array($section, $this->sections, true)) {
+                unset($data[$section->field()]);
+            }
+        }
         unset($data['profile_variants']);
         $data['projects'] = $picked;
         $employment = self::items($data['employment_history'] ?? []);

@@ -13,13 +13,21 @@ The agent examples make billed calls when queued. The CV sends job text, a sourc
 
 ## What the CV agents may change
 
-The job analyst extracts criteria. The editor chooses references from the catalogue. The embedded **Layout review** composition renders an A4 proof with Dompdf, measures its page count and sends the proof to a reviewer. A rejection or an excessive page count asks the editor for a new selection. Attempts stop at approval, repetition, the workflow's pass limit or a budget error. Approval releases the exact reviewed bytes. Human review remains necessary for line breaks, clipping and relevance.
+The job analyst extracts criteria. The editor chooses references from the catalogue. The embedded **Layout review** composition renders an A4 proof with Dompdf, measures its page count and sends the proof to a reviewer. A rejection or a page count outside the requested range asks the editor for a new selection. Attempts stop at approval, repetition, the workflow's pass limit or a budget error. Approval releases the exact reviewed bytes. Human review remains necessary for line breaks, clipping and relevance.
 
 The source accepts a schema 6 CV with `document_type: CV`, `person.name`, `person.title`, `person.contact.email`, a nonempty list of `experience_and_focus` strings and both `projects.personal` and `projects.professional` lists. Each project has a name and description. Add `variants` to a project for alternate exact descriptions and `profile_variants` at the root for alternate lists of sentences. Employment entries include role, employer, from, optional to and a nonempty list of responsibilities. Quote dates in YAML.
 
-The model chooses IDs scoped to this source snapshot. It may select one profile, one wording per chosen project, employment references, 10–12 pt text and 32–60 pt margins. It cannot supply copy. The source determines employment chronology. The renderer supplies fixed headings and punctuation. The report contains the selection, omitted alternatives, pass count and recommendations. Suggested changes never enter the CV.
+**CV · Source library** accepts a JSON list in **Profile sections** directly or over a cable from Text. Use a blank value for all available sections. For example, the following list selects six sections in this order.
 
-**CV · Reviewed edition** supplies PDF, report, a JSON document for YAML Encode, a PHP ArrayObject edition and the ongoing conversation. The portable proof focuses on profile, selected projects and employment. The edition retains additional source fields for specialized renderers. Check their own constraints on section counts and layout before using them. A separate rendering needs its own review.
+```json
+["intro text", "tech-stack", "Agentic Development", "Education", "Languages", "About me"]
+```
+
+These correspond to `experience_and_focus`, `technical_stack`, `agentic_systems`, `education`, `languages` and `about_me`. The list must be nonempty, use the exact names and contain only available sections, once each. The output edition records `profile_sections` and omits excluded content. The source stays intact.
+
+**CV · Select references** accepts a page range. Set both ends to the same number for a fixed page count. **Keep every project** lets the agent rank entries and choose supplied variants. Unranked projects follow in their source order. **Keep full employment history** retains every job in source order. **Lock 10 pt** also fixes margins at 43 pt. Otherwise the agent can select 10–12 pt type and 32–60 pt margins. The optional design reference path is relative to `aldente.document_root`. Each review sends both that PDF and the candidate to the provider. The reference is visual guidance only. Suggestions remain in the report.
+
+**CV · Reviewed edition** supplies the approved PDF, report, JSON document for YAML Encode, PHP ArrayObject edition and ongoing conversation. To review a custom design, replace **Render proof** inside the loop with **Prepare edition → your renderer → Measure proof**. Connect Prepare's state directly to Measure's draft. Pass the edition, font and margin to the renderer, then its PDF to Measure. Respect `profile_sections` and the source text in your renderer. Measure requires Poppler’s `pdfinfo`. Connect its copy to **Review and revise** so preview and save receive the very same bytes.
 
 ## Register in a Laravel host
 

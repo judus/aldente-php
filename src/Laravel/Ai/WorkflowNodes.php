@@ -25,5 +25,5 @@ final class WorkflowNodes
         Documents\HtmlToMarkdown::class, Documents\YamlDecode::class, Documents\YamlEncode::class,
     ];
 
-    public const CV = [Cv\Master::class, Cv\SelectReferences::class, Cv\RenderProof::class, Cv\Review::class, Cv\ReleaseEdition::class];
+    public const CV = [Cv\Master::class, Cv\SelectReferences::class, Cv\RenderProof::class, Cv\PrepareEdition::class, Cv\MeasureProof::class, Cv\Review::class, Cv\ReleaseEdition::class];
 }
